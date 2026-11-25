@@ -1,0 +1,16 @@
+[project]
+name = "lerobot_camera_kinect2"
+version = "0.1.0"
+description = "Kinect v2 (libfreenect2) camera plugin for LeRobot: RGB + optional depth"
+requires-python = ">=3.10"
+dependencies = ["numpy", "opencv-python-headless"]
+
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["lerobot_camera_kinect2"]
+
+[tool.setuptools.package-data]
+lerobot_camera_kinect2 = ["*.so"]
