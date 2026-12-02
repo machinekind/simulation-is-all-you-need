@@ -1,0 +1,52 @@
+/Users/maciek/Repos/soarm101/stacking/obstacles.py:204: RuntimeWarning: divide by zero encountered in matmul
+  P = Pc @ T_rc[:3, :3].T + T_rc[:3, 3]
+/Users/maciek/Repos/soarm101/stacking/obstacles.py:204: RuntimeWarning: overflow encountered in matmul
+  P = Pc @ T_rc[:3, :3].T + T_rc[:3, 3]
+/Users/maciek/Repos/soarm101/stacking/obstacles.py:204: RuntimeWarning: invalid value encountered in matmul
+  P = Pc @ T_rc[:3, :3].T + T_rc[:3, 3]
+/Users/maciek/Repos/soarm101/stacking/obstacles.py:63: RuntimeWarning: divide by zero encountered in matmul
+  out.append(v @ self.d.geom_xmat[g].reshape(3, 3).T + self.d.geom_xpos[g])
+/Users/maciek/Repos/soarm101/stacking/obstacles.py:63: RuntimeWarning: overflow encountered in matmul
+  out.append(v @ self.d.geom_xmat[g].reshape(3, 3).T + self.d.geom_xpos[g])
+/Users/maciek/Repos/soarm101/stacking/obstacles.py:63: RuntimeWarning: invalid value encountered in matmul
+  out.append(v @ self.d.geom_xmat[g].reshape(3, 3).T + self.d.geom_xpos[g])
+/Users/maciek/Repos/soarm101/stacking/obstacles.py:110: RuntimeWarning: divide by zero encountered in matmul
+  P = _surface_samples(m, g, spacing, rng) @ d.geom_xmat[g].reshape(3, 3).T + d.geom_xpos[g]
+/Users/maciek/Repos/soarm101/stacking/obstacles.py:110: RuntimeWarning: overflow encountered in matmul
+  P = _surface_samples(m, g, spacing, rng) @ d.geom_xmat[g].reshape(3, 3).T + d.geom_xpos[g]
+/Users/maciek/Repos/soarm101/stacking/obstacles.py:110: RuntimeWarning: invalid value encountered in matmul
+  P = _surface_samples(m, g, spacing, rng) @ d.geom_xmat[g].reshape(3, 3).T + d.geom_xpos[g]
+/Users/maciek/Repos/soarm101/stacking/obstacles.py:112: RuntimeWarning: divide by zero encountered in matmul
+  return (P - d.xpos[b]) @ d.xmat[b].reshape(3, 3), b       # world -> body frame
+/Users/maciek/Repos/soarm101/stacking/obstacles.py:112: RuntimeWarning: overflow encountered in matmul
+  return (P - d.xpos[b]) @ d.xmat[b].reshape(3, 3), b       # world -> body frame
+/Users/maciek/Repos/soarm101/stacking/obstacles.py:112: RuntimeWarning: invalid value encountered in matmul
+  return (P - d.xpos[b]) @ d.xmat[b].reshape(3, 3), b       # world -> body frame
+/Users/maciek/Repos/soarm101/stacking/obstacles.py:148: RuntimeWarning: divide by zero encountered in matmul
+  W = P @ d.xmat[mb].reshape(3, 3).T + d.xpos[mb]
+/Users/maciek/Repos/soarm101/stacking/obstacles.py:148: RuntimeWarning: overflow encountered in matmul
+  W = P @ d.xmat[mb].reshape(3, 3).T + d.xpos[mb]
+/Users/maciek/Repos/soarm101/stacking/obstacles.py:148: RuntimeWarning: invalid value encountered in matmul
+  W = P @ d.xmat[mb].reshape(3, 3).T + d.xpos[mb]
+/Users/maciek/Repos/soarm101/stacking/obstacles.py:149: RuntimeWarning: divide by zero encountered in matmul
+  L = (W - ps) @ Rs
+/Users/maciek/Repos/soarm101/stacking/obstacles.py:149: RuntimeWarning: overflow encountered in matmul
+  L = (W - ps) @ Rs
+/Users/maciek/Repos/soarm101/stacking/obstacles.py:149: RuntimeWarning: invalid value encountered in matmul
+  L = (W - ps) @ Rs
+map: 4090 occupied voxels; obstacle y range -28.5..18.5 cm
+arm-obstacle clearance: min 0.0 cm at step 0 (arm point [ 3.  -0.8  7. ] cm); first step under the 3 cm margin: 0
+  step   0: TCP [16.   9.6  8.5] cm  clearance   0.0 cm  goal   0.0 cm  self   9900 mm
+  step  25: TCP [17.3 -3.6  4.5] cm  clearance   0.0 cm  goal   0.0 cm  self   9900 mm
+  step  50: TCP [19.5 -8.1  3.7] cm  clearance   0.0 cm  goal   0.0 cm  self   9900 mm
+  step  75: TCP [18.5 -8.4  3.7] cm  clearance   0.0 cm  goal   0.0 cm  self   9900 mm
+  step 100: TCP [18.7 -8.6  3.6] cm  clearance   0.0 cm  goal   0.0 cm  self   9900 mm
+  step 125: TCP [19.1 -8.9  3.5] cm  clearance   0.0 cm  goal   0.0 cm  self   9900 mm
+  step 150: TCP [ 14.8 -15.2   3.4] cm  clearance   0.0 cm  goal   0.0 cm  self   9900 mm
+  step 175: TCP [ 11.4 -17.1   2.8] cm  clearance   0.0 cm  goal   0.0 cm  self   9900 mm
+  step 200: TCP [ 13.4 -17.    3.2] cm  clearance   0.0 cm  goal   0.0 cm  self   9900 mm
+  step 225: TCP [ 21.3 -13.3   2.7] cm  clearance   0.0 cm  goal   0.0 cm  self   9900 mm
+/Users/maciek/.matplotlib is not a writable directory
+Matplotlib created a temporary cache directory at /tmp/claude-501/matplotlib-cu6_68uw because there was an issue with the default path (/Users/maciek/.matplotlib); it is highly recommended to set the MPLCONFIGDIR environment variable to a writable directory, in particular to speed up the import of Matplotlib and to better support multiprocessing.
+Matplotlib is building the font cache; this may take a moment.
+wrote reports/obstacles/20261129_154624_trial000_clearance.png

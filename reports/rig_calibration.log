@@ -1,0 +1,78 @@
+/Users/maciek/Repos/soarm101/scripts/diag/calib_rig.py:52: RuntimeWarning: All-NaN slice encountered
+  med = np.nanmedian(np.where(D > 0, D, np.nan), 0)
+/Users/maciek/Repos/soarm101/scripts/diag/calib_rig.py:64: RuntimeWarning: divide by zero encountered in matmul
+  inl = np.abs((P - s[0]) @ n) < tol
+/Users/maciek/Repos/soarm101/scripts/diag/calib_rig.py:64: RuntimeWarning: overflow encountered in matmul
+  inl = np.abs((P - s[0]) @ n) < tol
+/Users/maciek/Repos/soarm101/scripts/diag/calib_rig.py:64: RuntimeWarning: invalid value encountered in matmul
+  inl = np.abs((P - s[0]) @ n) < tol
+table plane: 10001/30656 inliers, camera height 0.522 m
+/Users/maciek/Repos/soarm101/scripts/diag/calib_rig.py:112: RuntimeWarning: divide by zero encountered in matmul
+  Fr.append(np.fft.rfft2(grid(kc.cam_points(dep, intr)[mov] @ R.T + [0, 0, h])))
+/Users/maciek/Repos/soarm101/scripts/diag/calib_rig.py:112: RuntimeWarning: overflow encountered in matmul
+  Fr.append(np.fft.rfft2(grid(kc.cam_points(dep, intr)[mov] @ R.T + [0, 0, h])))
+/Users/maciek/Repos/soarm101/scripts/diag/calib_rig.py:112: RuntimeWarning: invalid value encountered in matmul
+  Fr.append(np.fft.rfft2(grid(kc.cam_points(dep, intr)[mov] @ R.T + [0, 0, h])))
+/Users/maciek/Repos/soarm101/scripts/diag/calib_rig.py:115: RuntimeWarning: divide by zero encountered in matmul
+  Mp.append(np.concatenate([v @ dd.geom_xmat[g].reshape(3, 3).T + dd.geom_xpos[g] for g, v in geoms]))
+/Users/maciek/Repos/soarm101/scripts/diag/calib_rig.py:115: RuntimeWarning: overflow encountered in matmul
+  Mp.append(np.concatenate([v @ dd.geom_xmat[g].reshape(3, 3).T + dd.geom_xpos[g] for g, v in geoms]))
+/Users/maciek/Repos/soarm101/scripts/diag/calib_rig.py:115: RuntimeWarning: invalid value encountered in matmul
+  Mp.append(np.concatenate([v @ dd.geom_xmat[g].reshape(3, 3).T + dd.geom_xpos[g] for g, v in geoms]))
+/Users/maciek/Repos/soarm101/scripts/diag/calib_rig.py:120: RuntimeWarning: divide by zero encountered in matmul
+  acc = sum((fr * np.conj(np.fft.rfft2(grid(M @ Rz.T)))).sum(0) for fr, M in zip(Fr, Mp))
+/Users/maciek/Repos/soarm101/scripts/diag/calib_rig.py:120: RuntimeWarning: overflow encountered in matmul
+  acc = sum((fr * np.conj(np.fft.rfft2(grid(M @ Rz.T)))).sum(0) for fr, M in zip(Fr, Mp))
+/Users/maciek/Repos/soarm101/scripts/diag/calib_rig.py:120: RuntimeWarning: invalid value encountered in matmul
+  acc = sum((fr * np.conj(np.fft.rfft2(grid(M @ Rz.T)))).sum(0) for fr, M in zip(Fr, Mp))
+top-down search (37 s): camera at [0.627 0.073 0.522] m, view dir [-0.86 -0.05 -0.5 ], score 12919
+/Users/maciek/Repos/soarm101/scripts/diag/calib_rig.py:150: RuntimeWarning: divide by zero encountered in matmul
+  trees.append(cKDTree(np.concatenate([v @ dd.geom_xmat[g].reshape(3, 3).T + dd.geom_xpos[g] for g, v in geoms])))
+/Users/maciek/Repos/soarm101/scripts/diag/calib_rig.py:150: RuntimeWarning: overflow encountered in matmul
+  trees.append(cKDTree(np.concatenate([v @ dd.geom_xmat[g].reshape(3, 3).T + dd.geom_xpos[g] for g, v in geoms])))
+/Users/maciek/Repos/soarm101/scripts/diag/calib_rig.py:150: RuntimeWarning: invalid value encountered in matmul
+  trees.append(cKDTree(np.concatenate([v @ dd.geom_xmat[g].reshape(3, 3).T + dd.geom_xpos[g] for g, v in geoms])))
+/Users/maciek/Repos/soarm101/scripts/diag/calib_rig.py:155: RuntimeWarning: divide by zero encountered in matmul
+  X = P @ T[:3, :3].T + T[:3, 3]
+/Users/maciek/Repos/soarm101/scripts/diag/calib_rig.py:155: RuntimeWarning: overflow encountered in matmul
+  X = P @ T[:3, :3].T + T[:3, 3]
+/Users/maciek/Repos/soarm101/scripts/diag/calib_rig.py:155: RuntimeWarning: invalid value encountered in matmul
+  X = P @ T[:3, :3].T + T[:3, 3]
+/Users/maciek/Repos/soarm101/scripts/diag/calib_rig.py:163: RuntimeWarning: divide by zero encountered in matmul
+  U, _, Vt = np.linalg.svd((Pc - c1).T @ (Y - c2))
+/Users/maciek/Repos/soarm101/scripts/diag/calib_rig.py:163: RuntimeWarning: overflow encountered in matmul
+  U, _, Vt = np.linalg.svd((Pc - c1).T @ (Y - c2))
+/Users/maciek/Repos/soarm101/scripts/diag/calib_rig.py:163: RuntimeWarning: invalid value encountered in matmul
+  U, _, Vt = np.linalg.svd((Pc - c1).T @ (Y - c2))
+/Users/maciek/Repos/soarm101/scripts/diag/calib_rig.py:167: RuntimeWarning: divide by zero encountered in matmul
+  e = np.linalg.norm(Pc @ T[:3, :3].T + T[:3, 3] - Y, axis=1)
+/Users/maciek/Repos/soarm101/scripts/diag/calib_rig.py:167: RuntimeWarning: overflow encountered in matmul
+  e = np.linalg.norm(Pc @ T[:3, :3].T + T[:3, 3] - Y, axis=1)
+/Users/maciek/Repos/soarm101/scripts/diag/calib_rig.py:167: RuntimeWarning: invalid value encountered in matmul
+  e = np.linalg.norm(Pc @ T[:3, :3].T + T[:3, 3] - Y, axis=1)
+6-DoF ICP: median 1.99 mm over 7582 points, camera at [0.642 0.022 0.455]
+WARNING: ARB_clip_control unavailable while mjDEPTH_ZEROFAR requested, depth accuracy will be limited
+
+/Users/maciek/Repos/soarm101/scripts/kinect_calibrate.py:281: RuntimeWarning: divide by zero encountered in matmul
+  H += (J[idx] * wg[:, None]).T @ J[idx]
+/Users/maciek/Repos/soarm101/scripts/kinect_calibrate.py:281: RuntimeWarning: overflow encountered in matmul
+  H += (J[idx] * wg[:, None]).T @ J[idx]
+/Users/maciek/Repos/soarm101/scripts/kinect_calibrate.py:281: RuntimeWarning: invalid value encountered in matmul
+  H += (J[idx] * wg[:, None]).T @ J[idx]
+/Users/maciek/Repos/soarm101/scripts/diag/calib_rig.py:174: RuntimeWarning: divide by zero encountered in matmul
+  P = kc.cam_points(bg, intr)[bg > 0] @ T[:3, :3].T + T[:3, 3]
+/Users/maciek/Repos/soarm101/scripts/diag/calib_rig.py:174: RuntimeWarning: overflow encountered in matmul
+  P = kc.cam_points(bg, intr)[bg > 0] @ T[:3, :3].T + T[:3, 3]
+/Users/maciek/Repos/soarm101/scripts/diag/calib_rig.py:174: RuntimeWarning: invalid value encountered in matmul
+  P = kc.cam_points(bg, intr)[bg > 0] @ T[:3, :3].T + T[:3, 3]
+/Users/maciek/Repos/soarm101/scripts/diag/calib_rig.py:186: RuntimeWarning: divide by zero encountered in matmul
+  inl = np.abs((W - s[0]) @ nn) < 0.01
+/Users/maciek/Repos/soarm101/scripts/diag/calib_rig.py:186: RuntimeWarning: overflow encountered in matmul
+  inl = np.abs((W - s[0]) @ nn) < 0.01
+/Users/maciek/Repos/soarm101/scripts/diag/calib_rig.py:186: RuntimeWarning: invalid value encountered in matmul
+  inl = np.abs((W - s[0]) @ nn) < 0.01
+render-and-compare: residual 1.64 mm, table z -0.6 cm, camera at [0.638 0.015 0.478]; arm depth error p10/50/90 [-24.  24. 142.] mm (the Kinect reads the translucent printed arm too far)
+arm silhouette support 0.84 (> 0.75 required)
+wall plane: y = -27.5 cm at x = 15 cm, 1.9 deg from vertical (12749 points)
+verdict OK; overlay reports/rig_calibration_overlay.png (white = CAD arm outline)
+wrote config/rig_camera_extrinsics.yaml

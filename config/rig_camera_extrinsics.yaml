@@ -1,0 +1,35 @@
+version: selfcal_20261202_174230
+note: 'Kinect -> robot frame from stacking/kinect_selfcal.py (table plane + moving-arm
+  ICP). 2026-12-02 17:45: 08:55 calibration kept after a ~2 deg camera bump (fits
+  today''s table to 8 mm)'
+intrinsics:
+  fx: 367.797
+  fy: 367.797
+  cx: 259.496
+  cy: 209.888
+extrinsics:
+  status: measured
+  mirror_x: true
+  T_rc:
+  - - -0.08852989329847036
+    - 0.6530355730727404
+    - -0.7521349601594908
+    - 0.5666154789511465
+  - - 0.9923390210462101
+    - -0.007501994405015468
+    - -0.12331661440777779
+    - 0.049998363590798935
+  - - -0.08617264822210637
+    - -0.7572900767747486
+    - -0.6473685305271523
+    - 0.49860781727632425
+  - - 0.0
+    - 0.0
+    - 0.0
+    - 1.0
+  source: selfcal
+  table_z_m: -0.0206
+  arm_bias_m: 0.025
+  icp_median_m: .nan
+  icp_points: 0
+  verdict: OK

@@ -1,0 +1,13 @@
+version: fitted_from_20261125_110623_empty_table
+status: measured (proposal)
+source: 20261125_110623_empty_table,20261125_110626_stack_steps
+sensor:
+  noise_a_m: 0.0007877887692302465
+  noise_b_per_m: 0.000965614861343056
+  noise_ar1_rho: 0.2706066370010376
+  noise_spatial_sigma_px: 0.9996456138334616
+  bias_field_amp_m: 9.531514999462587e-05
+  invalid_patch_rate: 0.019273059772995284
+  invalid_patch_persist: 0.6841055979901534
+  edge_invalid_prob: 0.09322874884867932
+  flying_pixel_prob: .nan

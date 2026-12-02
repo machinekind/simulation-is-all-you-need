@@ -24,6 +24,33 @@ What works today:
 
   Tested on one 183-frame episode at 30.1 fps.
 
+## Depth-only sim-to-real block stacking (`stacking/`)
+
+A MuJoCo simulation of this exact rig, plus PPO training, Kinect recording/calibration/replay tools and a
+safety-wrapped hardware evaluator. The goal is to build a six-block tower from depth alone. Read these first:
+- [`docs/HARDWARE_CONTRACT.md`](docs/HARDWARE_CONTRACT.md): frames, units, actions, observations, safety, open items.
+- [`docs/SIM2REAL_REPORT.md`](docs/SIM2REAL_REPORT.md): what is implemented, simulated results, real results (none yet), blockers.
+
+```bash
+uv pip install --python .venv/bin/python mujoco scipy tensorboard matplotlib   # once
+# Simulation (depth rendering needs OpenGL: run outside sandboxes that block the GPU)
+.venv/bin/python scripts/sim_validate.py                         # physics + integrity checks -> reports/sim_validation.json
+.venv/bin/python scripts/train.py --obs state --rand full --name diag_state --steps 8e6 --ent 0.002   # diagnostic only
+.venv/bin/python scripts/train.py --obs depth --rand full --name depth_full_s0 --seed 0 --steps 2e7
+.venv/bin/python scripts/evaluate.py --ckpt runs/depth_full_s0/latest.pt --task six_block --cond full --split select
+# Kinect suitability (step 2), camera calibration, replay
+.venv/bin/python scripts/kinect_record.py --list
+.venv/bin/python scripts/kinect_analyze.py
+.venv/bin/python scripts/calib_gui.py          # http://127.0.0.1:8643: quick setup (live view + workspace crop) or full calibration
+.venv/bin/python scripts/kinect_calibrate.py record --poses 15 && .venv/bin/python scripts/kinect_calibrate.py solve   # scripted alternative
+.venv/bin/python scripts/replay.py --ckpt runs/depth_full_s0/latest.pt --session data/kinect/heldout/<id> --video
+# Hardware (staged; freeze before held-out trials)
+.venv/bin/python scripts/hw_eval.py lowspeed
+.venv/bin/python scripts/freeze.py runs/depth_full_s0/<ckpt>.pt
+.venv/bin/python scripts/hw_eval.py one_on_base --ckpt runs/depth_full_s0/<ckpt>.pt --heldout --trials 20
+.venv/bin/python scripts/hw_report.py
+```
+
 ## Setup
 
 ```bash

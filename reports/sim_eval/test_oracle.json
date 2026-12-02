@@ -1,0 +1,242 @@
+{
+ "name": "test_oracle",
+ "ckpt": null,
+ "task": "two_block",
+ "cond": "full",
+ "split": "select",
+ "heldout_params": false,
+ "episodes": 10,
+ "full_success": 1.0,
+ "full_success_ci95": [
+  0.7224598312333834,
+  1.0
+ ],
+ "grasp_success": 1.0,
+ "placement_success_stable": 1.0,
+ "placement_success_aligned": 1.0,
+ "stable_but_misaligned": 0.0,
+ "max_stable_height_mean": 2.0,
+ "max_stable_height_max": 2,
+ "place_err_xy_mm_median": 0.8946310787894842,
+ "place_err_yaw_deg_median": 0.033423820717412525,
+ "drops_per_ep": 0.0,
+ "collapse_rate": 0.0,
+ "arm_collision_steps_per_ep": 0.0,
+ "timeout_rate": 0.0,
+ "sim_unstable_rate": 0.0,
+ "completion_time_s_mean_success": 8.85,
+ "policy_latency_ms_p50": 0.08641695603728294,
+ "policy_latency_ms_p99": 0.42582737281918415,
+ "episodes_detail": [
+  {
+   "seed": 9000000,
+   "success": true,
+   "grasped": true,
+   "placed": 1,
+   "aligned": 1,
+   "to_place": 1,
+   "max_level": 2,
+   "drops": 0,
+   "collapse": false,
+   "arm_collisions": 0,
+   "timeout": false,
+   "unstable": false,
+   "time_s": 9.200000000000001,
+   "err_xy_mm": [
+    1.5949984169531004
+   ],
+   "err_yaw_deg": [
+    0.03280606682546326
+   ]
+  },
+  {
+   "seed": 9000001,
+   "success": true,
+   "grasped": true,
+   "placed": 1,
+   "aligned": 1,
+   "to_place": 1,
+   "max_level": 2,
+   "drops": 0,
+   "collapse": false,
+   "arm_collisions": 0,
+   "timeout": false,
+   "unstable": false,
+   "time_s": 9.600000000000001,
+   "err_xy_mm": [
+    0.3546113913551895
+   ],
+   "err_yaw_deg": [
+    0.010842506115924168
+   ]
+  },
+  {
+   "seed": 9000002,
+   "success": true,
+   "grasped": true,
+   "placed": 1,
+   "aligned": 1,
+   "to_place": 1,
+   "max_level": 2,
+   "drops": 0,
+   "collapse": false,
+   "arm_collisions": 0,
+   "timeout": false,
+   "unstable": false,
+   "time_s": 7.800000000000001,
+   "err_xy_mm": [
+    0.7895706055056975
+   ],
+   "err_yaw_deg": [
+    0.031215087895588762
+   ]
+  },
+  {
+   "seed": 9000003,
+   "success": true,
+   "grasped": true,
+   "placed": 1,
+   "aligned": 1,
+   "to_place": 1,
+   "max_level": 2,
+   "drops": 0,
+   "collapse": false,
+   "arm_collisions": 0,
+   "timeout": false,
+   "unstable": false,
+   "time_s": 8.0,
+   "err_xy_mm": [
+    0.7679716385726661
+   ],
+   "err_yaw_deg": [
+    0.09702815131292757
+   ]
+  },
+  {
+   "seed": 9000004,
+   "success": true,
+   "grasped": true,
+   "placed": 1,
+   "aligned": 1,
+   "to_place": 1,
+   "max_level": 2,
+   "drops": 0,
+   "collapse": false,
+   "arm_collisions": 0,
+   "timeout": false,
+   "unstable": false,
+   "time_s": 9.0,
+   "err_xy_mm": [
+    1.249829233838683
+   ],
+   "err_yaw_deg": [
+    0.1527545609175245
+   ]
+  },
+  {
+   "seed": 9000005,
+   "success": true,
+   "grasped": true,
+   "placed": 1,
+   "aligned": 1,
+   "to_place": 1,
+   "max_level": 2,
+   "drops": 0,
+   "collapse": false,
+   "arm_collisions": 0,
+   "timeout": false,
+   "unstable": false,
+   "time_s": 9.200000000000001,
+   "err_xy_mm": [
+    1.170473706725748
+   ],
+   "err_yaw_deg": [
+    0.034041574609361795
+   ]
+  },
+  {
+   "seed": 9000006,
+   "success": true,
+   "grasped": true,
+   "placed": 1,
+   "aligned": 1,
+   "to_place": 1,
+   "max_level": 2,
+   "drops": 0,
+   "collapse": false,
+   "arm_collisions": 0,
+   "timeout": false,
+   "unstable": false,
+   "time_s": 9.1,
+   "err_xy_mm": [
+    0.8575504854602738
+   ],
+   "err_yaw_deg": [
+    0.005285715882804227
+   ]
+  },
+  {
+   "seed": 9000007,
+   "success": true,
+   "grasped": true,
+   "placed": 1,
+   "aligned": 1,
+   "to_place": 1,
+   "max_level": 2,
+   "drops": 0,
+   "collapse": false,
+   "arm_collisions": 0,
+   "timeout": false,
+   "unstable": false,
+   "time_s": 8.4,
+   "err_xy_mm": [
+    1.456395653211485
+   ],
+   "err_yaw_deg": [
+    0.1025704514017658
+   ]
+  },
+  {
+   "seed": 9000008,
+   "success": true,
+   "grasped": true,
+   "placed": 1,
+   "aligned": 1,
+   "to_place": 1,
+   "max_level": 2,
+   "drops": 0,
+   "collapse": false,
+   "arm_collisions": 0,
+   "timeout": false,
+   "unstable": false,
+   "time_s": 10.100000000000001,
+   "err_xy_mm": [
+    0.26119482200611527
+   ],
+   "err_yaw_deg": [
+    0.003582943405866196
+   ]
+  },
+  {
+   "seed": 9000009,
+   "success": true,
+   "grasped": true,
+   "placed": 1,
+   "aligned": 1,
+   "to_place": 1,
+   "max_level": 2,
+   "drops": 0,
+   "collapse": false,
+   "arm_collisions": 0,
+   "timeout": false,
+   "unstable": false,
+   "time_s": 8.1,
+   "err_xy_mm": [
+    0.9317116721186947
+   ],
+   "err_yaw_deg": [
+    0.20857350647124082
+   ]
+  }
+ ]
+}

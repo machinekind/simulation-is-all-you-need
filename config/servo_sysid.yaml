@@ -1,0 +1,41 @@
+source: data/sysid/20261128_103509
+fitted: 2026-11-28 11:13
+friction_tc: 0.002
+note: shared STS3215 parameters (all 5 arm joints); kv replaces joint damping; vmax/amax
+  are the firmware profile for the HwLimits registers (Goal_Velocity 300, Acceleration
+  30)
+params:
+  kp: 19.142442802613715
+  kv: 1.1881189519860467
+  friction: 0.25004688545640863
+  armature: 0.006119797683204849
+  vmax: 0.49425039666851944
+  amax: 7.318308393603581
+  latency: 0.0008729184115450416
+  deadband: 1.7058395589969034e-05
+rms_deg:
+  shoulder_pan:
+    steps: 0.318
+    fine: 0.226
+    walk_filt: 0.395
+    walk_jump: 0.338
+  shoulder_lift:
+    steps: 0.254
+    fine: 0.206
+    walk_filt: 0.246
+    walk_jump: 0.277
+  elbow_flex:
+    steps: 0.396
+    fine: 0.307
+    walk_filt: 0.42
+    walk_jump: 0.46
+  wrist_flex:
+    steps: 0.242
+    fine: 0.19
+    walk_filt: 0.293
+    walk_jump: 0.3
+  wrist_roll:
+    steps: 0.243
+    fine: 0.232
+    walk_filt: 0.296
+    walk_jump: 0.312

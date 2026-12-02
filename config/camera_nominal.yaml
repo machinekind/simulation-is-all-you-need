@@ -1,0 +1,17 @@
+# Kinect v2 depth camera model. Intrinsics: measured (read from the device's factory IR params,
+# libfreenect2 getIrCameraParams, serial 065486640947). Extrinsics: PROVISIONAL recommended mount
+# until scripts/kinect_calibrate.py writes config/camera_calibrated.yaml.
+version: cam_v1
+depth_mode: {width: 512, height: 424, fps: 30, unit: mm, invalid: 0, source: "libfreenect2 Frame::Depth (undistorted via Registration::apply)"}
+intrinsics: {fx: 367.797, fy: 367.797, cx: 259.496, cy: 209.888, status: measured}
+range_m: [0.5, 4.5]
+filters: {bilateral: true, edge_aware: true, status: "libfreenect2 defaults; binding does not change them"}
+extrinsics:
+  status: provisional
+  # Camera position in robot base frame and the point it looks at. About 0.71 m from the stack,
+  # looking down ~45 deg from the robot's right side, so the 13 mm steps project onto the optical axis.
+  position_m: [0.20, -0.45, 0.58]
+  look_at_m: [0.185, 0.0, 0.03]
+roi:                       # native-pixel crop that contains the workspace (recomputed from extrinsics)
+  workspace_box_m: {x: [0.11, 0.27], y: [-0.17, 0.17], z: [0.0, 0.10]}
+  policy_size: [96, 96]    # crop resampled to this (valid-pixel area average)

@@ -1,0 +1,6 @@
+# Rig-specific TCP keep-out for the REAL arm (intersected with config/task_v1.yaml workspace.bounds).
+# 2026-11-29: the wrist camera scraped the wall (wall side = -y). The camera sticks out up to ~9.5 cm from the TCP
+# (CAD check, stacking/obstacles.ArmModel), TCP >= -8 cm keeps the camera >= ~-17.5 cm (user-approved 2026-11-29, widened from -6); after the scrape the table sits ~10 cm further from the wall (~-30 cm).
+# Interim limit until the Kinect obstacle map (config/rig_camera_extrinsics.yaml) is calibrated.
+bounds:
+  y: [-0.08, 0.14]

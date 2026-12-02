@@ -1,0 +1,192 @@
+{
+ "split": "calibration",
+ "sessions": [
+  "20261125_110623_empty_table",
+  "20261125_110626_stack_steps"
+ ],
+ "driver_config": {
+  "synthetic": true
+ },
+ "empty_table": {
+  "frames": 60,
+  "temporal_rho": 0.2706066370010376,
+  "noise": {
+   "a_m": 0.0007877887692302465,
+   "b_per_m": 0.000965614861343056,
+   "bins": [
+    [
+     0.5548527836799622,
+     0.0010899651097133756
+    ],
+    [
+     0.6090850830078125,
+     0.0011415811022743583
+    ],
+    [
+     0.6382497549057007,
+     0.0011770586716011167
+    ],
+    [
+     0.6763560175895691,
+     0.0012319798115640879
+    ],
+    [
+     0.713813066482544,
+     0.0012797536328434944
+    ],
+    [
+     0.7527187466621399,
+     0.0013280886923894286
+    ],
+    [
+     0.7923521995544434,
+     0.0013960179639980197
+    ],
+    [
+     0.8297911286354065,
+     0.0014608483761548996
+    ],
+    [
+     0.8675172328948975,
+     0.0015172773273661733
+    ],
+    [
+     0.9068319201469421,
+     0.0015815987717360258
+    ],
+    [
+     0.9475775361061096,
+     0.0016501230420544744
+    ]
+   ]
+  },
+  "spatial_sigma_px": 0.9996456138334616,
+  "spatial_lag1_corr": 0.7786627238062297,
+  "flatness_residual_std_mm": 0.3218929490109588,
+  "bias_field_std_mm": 0.09531514999462587,
+  "table_distance_mm": 716.7466430664062,
+  "plane": [
+   [
+    -1.5677509538378856e-05,
+    -0.6329220245169813,
+    -0.7742155453331722
+   ],
+   581.1550618518002
+  ],
+  "invalid": {
+   "invalid_frac": 0.019273059772995284,
+   "blob_size_median_px": 7.0,
+   "blob_size_p90_px": 42.0,
+   "persistence": 0.6841055979901534,
+   "edge_invalid_prob": 0.09322874884867932,
+   "flying_pixel_prob": NaN
+  }
+ },
+ "stack_steps": [
+  {
+   "repeat": 0,
+   "label": "0",
+   "top_mm_mean": 0.0,
+   "top_mm_frame_std": 0.0,
+   "n": 10
+  },
+  {
+   "repeat": 1,
+   "label": "1",
+   "top_mm_mean": 12.548525587855659,
+   "top_mm_frame_std": 0.1547495234283619,
+   "n": 10
+  },
+  {
+   "repeat": 2,
+   "label": "2",
+   "top_mm_mean": 25.8808472532866,
+   "top_mm_frame_std": 0.19224275182137301,
+   "n": 10
+  },
+  {
+   "repeat": 3,
+   "label": "3",
+   "top_mm_mean": 39.22377462429176,
+   "top_mm_frame_std": 0.13852194342191387,
+   "n": 10
+  },
+  {
+   "repeat": 4,
+   "label": "4",
+   "top_mm_mean": 51.498086014394474,
+   "top_mm_frame_std": 0.13979320067534878,
+   "n": 10
+  },
+  {
+   "repeat": 5,
+   "label": "5",
+   "top_mm_mean": 64.83398921352068,
+   "top_mm_frame_std": 0.15815039596534047,
+   "n": 10
+  },
+  {
+   "repeat": 6,
+   "label": "6",
+   "top_mm_mean": 78.73529285307251,
+   "top_mm_frame_std": 0.1591597676185183,
+   "n": 10
+  }
+ ],
+ "feasibility_13mm": {
+  "levels": {
+   "0": {
+    "expected_mm": 0.0,
+    "measured_mm": 0.0,
+    "abs_error_mm": 0.0,
+    "frame_std_mm": 0.0,
+    "replace_std_mm": null
+   },
+   "1": {
+    "expected_mm": 13.0,
+    "measured_mm": 12.548525587855659,
+    "abs_error_mm": -0.45147441214434103,
+    "frame_std_mm": 0.1547495234283619,
+    "replace_std_mm": null
+   },
+   "2": {
+    "expected_mm": 26.0,
+    "measured_mm": 25.8808472532866,
+    "abs_error_mm": -0.11915274671340015,
+    "frame_std_mm": 0.19224275182137301,
+    "replace_std_mm": null
+   },
+   "3": {
+    "expected_mm": 39.0,
+    "measured_mm": 39.22377462429176,
+    "abs_error_mm": 0.22377462429175665,
+    "frame_std_mm": 0.13852194342191387,
+    "replace_std_mm": null
+   },
+   "4": {
+    "expected_mm": 52.0,
+    "measured_mm": 51.498086014394474,
+    "abs_error_mm": -0.5019139856055261,
+    "frame_std_mm": 0.13979320067534878,
+    "replace_std_mm": null
+   },
+   "5": {
+    "expected_mm": 65.0,
+    "measured_mm": 64.83398921352068,
+    "abs_error_mm": -0.166010786479319,
+    "frame_std_mm": 0.15815039596534047,
+    "replace_std_mm": null
+   },
+   "6": {
+    "expected_mm": 78.0,
+    "measured_mm": 78.73529285307251,
+    "abs_error_mm": 0.735292853072508,
+    "frame_std_mm": 0.1591597676185183,
+    "replace_std_mm": null
+   }
+  },
+  "single_frame_dprime": 96.53968019252946,
+  "max_abs_error_mm": 0.735292853072508,
+  "verdict": "FEASIBLE: 13 mm steps resolvable"
+ }
+}

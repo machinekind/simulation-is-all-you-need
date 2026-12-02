@@ -1,0 +1,17 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "calib-gui",
+      "runtimeExecutable": ".venv/bin/python",
+      "runtimeArgs": ["scripts/calib_gui.py"],
+      "port": 8643
+    },
+    {
+      "name": "arm-ui",
+      "runtimeExecutable": ".venv/bin/python",
+      "runtimeArgs": ["scripts/arm_ui.py"],
+      "port": 8642
+    }
+  ]
+}

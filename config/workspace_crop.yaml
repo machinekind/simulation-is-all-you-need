@@ -1,0 +1,22 @@
+version: crop_20261126_221234_manual_widened
+native_roi:
+- 175
+- 174
+- 250
+- 250
+corners_px:
+- - 175
+  - 174
+- - 425
+  - 174
+- - 425
+  - 424
+- - 175
+  - 424
+image_size:
+- 512
+- 424
+valid_fraction: 0.3285123966942149
+median_depth_m: 0.707933783531189
+note: 'image-pixel crop for viewpoint-randomized policies; not a camera pose. Widened
+  by hand: robot base row to image bottom, full table width.'

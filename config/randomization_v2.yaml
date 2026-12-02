@@ -1,0 +1,139 @@
+# All domain-randomization distributions, in one versioned file.
+# status: measured    -> fitted from recordings (cite the recording + script in `source`)
+#         provisional -> engineering guess, replace once the measurement exists
+# Distributions: uniform [low, high]; normal {mean, std}; loguniform [low, high].
+# Persistent (per-episode) parameters are drawn once at reset and held for the whole episode.
+version: rand_v2
+# v2 (2026-11-29): loose blocks in stages 1-2, lure block near the tower, wider in-hand offset + in-hand tilt
+# (the stage-2 placer must accept a slightly imperfect real stage-1 grasp).
+fitted_from: null          # set to the calibration recording id once kinect_analyze.py has been run
+
+profiles:                  # which groups each training condition enables
+  none:     {scene: false, sensor: false, dynamics: false}
+  scene_sensor: {scene: true, sensor: true, dynamics: false}
+  full:     {scene: true, sensor: true, dynamics: true}
+clean_obs_fraction: 0.15   # share of randomized episodes rendered with clean depth (sensor model off)
+mild_obs_fraction: 0.25    # share with all sensor magnitudes scaled by 0.3
+
+scene:                     # per episode
+  block_yaw_deg:          {dist: uniform, low: -90, high: 90, status: provisional}
+  stack_region_jitter_m:  {dist: uniform, low: -0.015, high: 0.015, status: provisional}
+  stack_yaw_deg:          {dist: uniform, low: -20, high: 20, status: provisional}
+  block_size_scale:       {dist: uniform, low: 0.985, high: 1.015, status: provisional, note: "measure 6 blocks with calipers"}
+  block_bevel_m:          {dist: uniform, low: 0.0, high: 0.0015, status: provisional}
+  table_tilt_deg:         {dist: uniform, low: 0.0, high: 0.0, status: provisional}   # 0 until the state teachers are retrained: they never saw tilt (geom_sameframe bug) and fail even at 0.1 deg
+  table_height_m:         {dist: uniform, low: -0.002, high: 0.002, status: provisional}
+  prebuilt_stack_levels:  {dist: categorical, values: [0, 1, 2, 3, 4, 5], status: design, note: "only for curriculum stages >= 3; capped by stage"}
+  stack_offset_m:         {dist: normal, mean: 0.0, std: 0.0015, status: provisional, note: "accumulated offset per prebuilt level"}
+  stack_yaw_err_deg:      {dist: normal, mean: 0.0, std: 1.5, status: provisional}
+  in_hand_start_prob:     {value: 0.2, status: design}
+  in_hand_offset_m:       {dist: uniform, low: -0.018, high: 0.018, status: design, note: "along block long axis (v1 +-12 mm)"}
+  in_hand_tilt_deg:       {dist: uniform, low: 0.0, high: 10.0, status: design, note: "rotation about the pad axis (block nose down/up)"}
+  in_hand_yaw_deg:        {dist: uniform, low: -8, high: 8, status: provisional}
+  near_support_start_prob: {value: 0.15, status: design, note: "start holding the block just above the support"}
+  # Extra blocks lying in the pick region (stages 1-2). Real candidates: any free block may be picked; the goal and
+  # success are unchanged (tower height n_total). A block set on a loose block earns nothing.
+  loose_blocks:           {dist: categorical, values: [0, 1, 2, 3, 4], status: design}
+  lure_block_prob:        {value: 0.3, status: design, note: "one loose block 4.5-7 cm (footprint gap) from the tower"}
+  lure_gap_m:             {dist: uniform, low: 0.045, high: 0.07, status: design}
+  # Clutter on the real desk (laptop, cables, small objects). Placed on the table OUTSIDE the workspace bounds
+  # (+3 cm margin) but inside the camera crop, so the policy learns to ignore it. Static, collide with the arm.
+  distractor_count:       {dist: categorical, values: [0, 1, 2, 3, 4, 5, 6], status: provisional}
+  distractor_kind_probs:  {value: {box: 0.4, cable: 0.4, slab: 0.2}, status: provisional, note: "slab ~ laptop edge"}
+  distractor_box_size_m:  {dist: uniform, low: 0.015, high: 0.08, status: provisional}
+  distractor_cable_radius_m: {dist: uniform, low: 0.002, high: 0.005, status: provisional}
+  distractor_cable_len_m: {dist: uniform, low: 0.08, high: 0.35, status: provisional}
+
+viewpoint:                 # used when the env runs with viewpoint="wide" (multi-view training); design choice
+  # camera on a shell IN FRONT OF and ABOVE the robot, looking at the workspace (0 deg azimuth = straight in
+  # front, i.e. on the robot's +x side looking back at it). Covers the user's home mount (~0.8 m, 40-55 deg down).
+  look_at_m: [0.19, 0.0, 0.02]
+  look_at_jitter_m: 0.06
+  azimuth_deg: [-100, 100]   # front through side-on (the home Kinect ended up at the side); was [-50, 50]
+  elevation_deg: [30, 70]    # angle above the table
+  distance_m: [0.6, 1.1]
+  roll_deg: [-10, 10]
+  # viewpoint curriculum (train.py --vp-scale0 < 1): ranges start shrunk around this pose and widen with
+  # success. Set it to the real mount (current home setup: ~0.8 m away, ~45 deg down; azimuth assumed 0 = in front)
+  curriculum_center: {azimuth_deg: 0, elevation_deg: 45, distance_m: 0.8, roll_deg: 0}
+  pose_hidden_prob: 0.5      # camera pose zeroed in obs["cam"] (matches HardwareRobot(viewpoint_agnostic=True))
+  crop_jitter_frac: 0.08     # crop corners jittered by up to this fraction of the crop side
+  render_px: 128             # each view's crop is rendered at this resolution, then preprocessed to 96x96
+camera:                    # per episode. TRUE mounting change vs nominal, and SEPARATE estimate error
+  mount_pos_m:            {dist: uniform, low: -0.01, high: 0.01, status: provisional}
+  mount_rot_deg:          {dist: uniform, low: -1.0, high: 1.0, status: provisional}
+  calib_pos_err_m:        {dist: normal, mean: 0.0, std: 0.002, status: provisional, note: "replace with calibration residual"}
+  calib_rot_err_deg:      {dist: normal, mean: 0.0, std: 0.25, status: provisional}
+  intrinsics_scale:       {dist: uniform, low: 0.995, high: 1.005, status: provisional}
+
+sensor:                    # Kinect v2 time-of-flight model (NOT stereo disparity)
+  # per episode
+  depth_scale:            {dist: uniform, low: 0.995, high: 1.005, status: provisional}
+  depth_offset_m:         {dist: uniform, low: -0.004, high: 0.004, status: provisional}
+  bias_field_amp_m:       {dist: uniform, low: 0.0, high: 0.003, status: provisional, note: "slowly varying smooth spatial bias"}
+  bias_field_scale_px:    {dist: uniform, low: 30, high: 90, status: provisional}
+  bias_drift_tau_s:       {value: 20.0, status: provisional, note: "warm-up/temperature drift time constant"}
+  # per frame
+  noise_a_m:              {dist: uniform, low: 0.0005, high: 0.0012, status: measured, note: "sigma = a + b*z^2 (0.8-2.1 mm at 0.77 m); real Kinect 2026-11-25: 1.3 mm temporal, 1.4 mm single-frame at 0.77 m"}
+  noise_b_per_m:          {dist: uniform, low: 0.0005, high: 0.0015, status: provisional}
+  noise_ar1_rho:          {dist: uniform, low: 0.0, high: 0.5, status: provisional, note: "temporal correlation of per-pixel noise"}
+  noise_spatial_sigma_px: {dist: uniform, low: 0.0, high: 1.5, status: provisional}
+  invalid_patch_rate:     {dist: uniform, low: 0.0, high: 0.03, status: provisional, note: "fraction of ROI in connected invalid blobs"}
+  invalid_patch_scale_px: {dist: uniform, low: 2, high: 6, status: provisional}
+  invalid_patch_persist:  {dist: uniform, low: 0.6, high: 0.95, status: provisional, note: "frame-to-frame persistence"}
+  edge_invalid_prob:      {dist: uniform, low: 0.0, high: 0.3, status: measured, note: "real Kinect 2026-11-25, 60 raw frames: 1.6% invalid within 1 px of depth edges; range kept wide on the pessimistic side"}
+  edge_jump_m:            {value: 0.008, status: provisional, note: "depth discontinuity treated as an edge"}
+  flying_pixel_prob:      {dist: uniform, low: 0.0, high: 0.15, status: provisional, note: "surviving edge pixels mixed between fg/bg; libfreenect2 edge-aware filter removes most"}
+  multipath_gain:         {dist: uniform, low: 0.0, high: 0.15, status: provisional, note: "extra range near concave corners, x step height"}
+  multipath_radius_px:    {dist: uniform, low: 2, high: 5, status: provisional}
+  min_range_m:            {value: 0.5, status: measured, source: "libfreenect2 Config default MinDepth"}
+  max_range_m:            {value: 4.5, status: measured, source: "libfreenect2 Config default MaxDepth"}
+
+timing:
+  frame_latency_steps:    {dist: categorical, values: [0, 1], probs: [0.6, 0.4], status: provisional, note: "Kinect ~50-90 ms at 10 Hz control"}
+  stale_frame_prob:       {dist: uniform, low: 0.0, high: 0.05, status: provisional}
+  missing_frame_prob:     {dist: uniform, low: 0.0, high: 0.02, status: provisional, note: "reported as invalid frame -> previous frame + age"}
+  action_latency_s:       {dist: uniform, low: 0.0, high: 0.04, status: provisional}
+
+dynamics:                  # per episode
+  friction_wood_wood:     {dist: uniform, low: 0.3, high: 0.6, status: provisional}
+  friction_wood_table:    {dist: uniform, low: 0.25, high: 0.6, status: provisional}
+  friction_finger_wood:   {dist: uniform, low: 0.5, high: 1.0, status: provisional, note: "PLA fingers"}
+  block_density:          {dist: uniform, low: 450, high: 750, status: provisional, note: "kg/m^3; weigh blocks"}
+  block_com_offset_m:     {dist: uniform, low: -0.002, high: 0.002, status: provisional}
+  servo_kp_scale:         {dist: uniform, low: 0.75, high: 1.25, status: provisional}
+  servo_deadband_deg:     {dist: uniform, low: 0.0, high: 0.25, status: provisional}
+  servo_speed_scale:      {dist: uniform, low: 0.8, high: 1.2, status: provisional}
+  gripper_delay_s:        {dist: uniform, low: 0.0, high: 0.15, status: provisional}
+  gripper_force_scale:    {dist: uniform, low: 0.7, high: 1.2, status: provisional}
+
+wrist_camera:               # HBV-W20217 (OV9732) on the upstream Hex-Nut mount. Calibration-free by design: every
+  # episode draws a different lens and mount, and the policy only ever sees per-frame NORMALISED inverse depth
+  # (the monocular estimator's scale and offset are unknown on hardware). Measured 2026-11-26: hfov 83.3 deg,
+  # k1 0.08 (calibration/wristcam/intrinsics.json) -- treated as one sample, not the truth (listing says 72 deg).
+  hfov_deg:               {dist: uniform, low: 68.0, high: 98.0, status: design, note: "covers listing 72 and measured 83"}
+  principal_offset_frac:  {dist: uniform, low: -0.04, high: 0.04, status: design}
+  distortion_k1:          {dist: uniform, low: -0.15, high: 0.20, status: design}
+  mount_pos_m:            {dist: uniform, low: -0.006, high: 0.006, status: design, note: "38 mm board on a 32 mm mount, print tolerance"}
+  mount_rot_deg:          {dist: uniform, low: -6.0, high: 6.0, status: design}
+  frame_latency_steps:    {dist: categorical, values: [0, 1, 2], probs: [0.3, 0.5, 0.2], status: provisional, note: "UVC + Depth Anything ~100-250 ms"}
+  missing_frame_prob:     {dist: uniform, low: 0.0, high: 0.05, status: provisional}
+  kinect_blank_prob:      {value: 0.15, status: design, note: "episodes with the Kinect image zeroed so the wrist view must carry the task"}
+estimator:                  # monocular depth (Depth Anything V2) error model, in inverse depth; refine from real frames
+  gamma:                  {dist: uniform, low: 0.85, high: 1.18, status: provisional, note: "non-affine distortion of relative depth"}
+  lowfreq_amp:            {dist: uniform, low: 0.0, high: 0.12, status: provisional, note: "smooth warp, fraction of the frame's inverse-depth spread"}
+  lowfreq_persist:        {value: 0.7, status: provisional, note: "frame-to-frame correlation of the warp"}
+  edge_blur_px:           {dist: uniform, low: 0.3, high: 1.5, status: provisional, note: "at policy resolution"}
+  pixel_noise:            {dist: uniform, low: 0.0, high: 0.02, status: provisional}
+
+servo:                      # env servo="sysid": scales around the identified STS3215 model (config/servo_sysid.yaml,
+  # measured on one arm 2026-11-28). Ranges are wide on purpose: they stand in for unit-to-unit variation (other
+  # SO-101 arms, wear, supply voltage) so the policy transfers zero-shot; plus +-10 % per joint in env.
+  kp_scale:               {dist: uniform, low: 0.7, high: 1.3, status: design}
+  kv_scale:               {dist: uniform, low: 0.6, high: 1.6, status: design}
+  friction_scale:         {dist: uniform, low: 0.5, high: 1.8, status: design, note: "gear friction varies most"}
+  armature_scale:         {dist: uniform, low: 0.6, high: 1.6, status: design}
+  vmax_scale:             {dist: uniform, low: 0.8, high: 1.1, status: design, note: "register-limited; slower under load / 7.4 V"}
+  amax_scale:             {dist: uniform, low: 0.8, high: 1.2, status: design}
+  extra_latency_s:        {dist: uniform, low: 0.0, high: 0.03, status: design, note: "USB / bus jitter on other hosts"}
+  deadband_scale:         {dist: uniform, low: 0.5, high: 2.0, status: design}

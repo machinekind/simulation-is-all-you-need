@@ -9,7 +9,8 @@ brew list libusb jpeg-turbo glfw cmake pkgconf >/dev/null 2>&1 || brew install l
 
 # 1. Python 3.12 venv with LeRobot (+ dataset extras), IK solver and the binding's build deps
 [ -x .venv/bin/python ] || uv venv --python 3.12 .venv
-uv pip install --python .venv/bin/python 'lerobot[dataset]==0.7.0' placo pybind11 opencv-python-headless
+uv pip install --python .venv/bin/python 'lerobot[dataset,serial-motors]==0.7.0' placo pybind11 opencv-python-headless \
+  'mujoco==4.0.1' scipy tensorboard matplotlib
 
 # 2. libfreenect2 (Kinect v2 driver), built from source into third_party/freenect2
 if [ ! -f third_party/freenect2/lib/libfreenect2.dylib ]; then

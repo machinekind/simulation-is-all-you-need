@@ -6,3 +6,17 @@ third_party/
 data/
 scripts/kinect_preview.png
 .DS_Store
+runs/
+reports/**/*.mp4
+config/camera_calibrated.yaml.bak
+.cache/
+.env
+*.env
+
+# backups, logs, local settings
+*.bak
+*.bak_*
+*.bad_*
+MUJOCO_LOG.TXT
+.claude/settings.local.json
+.gpu-ops

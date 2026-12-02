@@ -1,0 +1,13 @@
+asked 0 {"n": 50, "stop_ok": 1.0, "complete": 1.0, "premature": 0.0, "timeout": 0.0, "collapse": 0.0, "stacked": 0.0, "n_pick": 0.0, "aligned_of_placed": null, "steps": 20.46}
+asked 1 {"n": 50, "stop_ok": 0.98, "complete": 0.98, "premature": 0.0, "timeout": 0.02, "collapse": 0.0, "stacked": 0.98, "n_pick": 1.0, "aligned_of_placed": 1.0, "steps": 213.36}
+asked 2 {"n": 50, "stop_ok": 0.96, "complete": 0.94, "premature": 0.0, "timeout": 0.04, "collapse": 0.0, "stacked": 1.92, "n_pick": 2.0, "aligned_of_placed": 1.0, "steps": 382.4}
+asked 3 {"n": 50, "stop_ok": 0.88, "complete": 0.74, "premature": 0.0, "timeout": 0.12, "collapse": 0.0, "stacked": 2.58, "n_pick": 2.96, "aligned_of_placed": 1.0, "steps": 536.48}
+asked 4 {"n": 50, "stop_ok": 0.88, "complete": 0.76, "premature": 0.0, "timeout": 0.12, "collapse": 0.0, "stacked": 2.9, "n_pick": 3.2, "aligned_of_placed": 1.0, "steps": 590.04}
+asked 5 {"n": 50, "stop_ok": 0.88, "complete": 0.8, "premature": 0.0, "timeout": 0.08, "collapse": 0.04, "stacked": 2.82, "n_pick": 3.08, "aligned_of_placed": 1.0, "steps": 534.22}
+count 0 {"n": 50, "stop_ok": 1.0, "complete": 1.0, "premature": 0.0, "timeout": 0.0, "collapse": 0.0, "stacked": 0.0, "n_pick": 0.0, "aligned_of_placed": null, "steps": 20.46}
+count 1 {"n": 50, "stop_ok": 0.98, "complete": 0.98, "premature": 0.0, "timeout": 0.02, "collapse": 0.0, "stacked": 0.98, "n_pick": 1.0, "aligned_of_placed": 1.0, "steps": 213.36}
+count 2 {"n": 63, "stop_ok": 0.937, "complete": 0.905, "premature": 0.0, "timeout": 0.063, "collapse": 0.0, "stacked": 1.889, "n_pick": 2.0, "aligned_of_placed": 1.0, "steps": 389.921}
+count 3 {"n": 113, "stop_ok": 0.885, "complete": 0.788, "premature": 0.0, "timeout": 0.097, "collapse": 0.018, "stacked": 2.743, "n_pick": 3.0, "aligned_of_placed": 1.0, "steps": 545.805}
+count 4 {"n": 23, "stop_ok": 0.913, "complete": 0.696, "premature": 0.0, "timeout": 0.087, "collapse": 0.0, "stacked": 3.391, "n_pick": 4.0, "aligned_of_placed": 1.0, "steps": 659.391}
+count 5 {"n": 1, "stop_ok": 0.0, "complete": 0.0, "premature": 0.0, "timeout": 1.0, "collapse": 0.0, "stacked": 4.0, "n_pick": 5.0, "aligned_of_placed": 1.0, "steps": 750.0}
+all {"n": 300, "stop_ok": 0.93, "complete": 0.87, "premature": 0.0, "timeout": 0.063, "collapse": 0.007, "stacked": 1.867, "n_pick": 2.04, "aligned_of_placed": 1.0, "steps": 379.493}

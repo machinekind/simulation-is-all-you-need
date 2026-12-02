@@ -1,0 +1,31 @@
+# Kinect v2 suitability recording protocol (step 2). Each entry = one session.
+# split: calibration (used to FIT sensor ranges and camera calibration) or heldout (only for evaluating
+# the fitted model / replay tests; never used for fitting). Sessions are written to
+# data/kinect/<split>/<timestamp>_<protocol>/.
+version: kprot_v1
+warmup_note: >
+  Power the Kinect and stream for >= 20 min before calibration sessions; the `warmup` session records
+  the first 20 min from a cold start to measure drift.
+sessions:
+  warmup:            {split: calibration, seconds: 1200, fps_keep: 1, arm: false,
+                      setup: "Cold Kinect (unplugged >= 30 min). Empty table + one block at the stack region. Do not touch anything."}
+  empty_table:       {split: calibration, seconds: 20, arm: true,
+                      setup: "Warm Kinect. Empty table in the workspace; arm parked out of the camera ROI (or at home)."}
+  stationary:        {split: calibration, seconds: 60, arm: true,
+                      setup: "Single block at the stack region, two-block stack beside it. Nothing moves."}
+  single_blocks:     {split: calibration, seconds: 5, repeats: 12, arm: true,
+                      setup: "One block per repeat at a NEW position/yaw across the pick region (cover corners, centre, and yaw 0/45/90). Press Enter between repeats; type its approximate pose."}
+  stack2:            {split: calibration, seconds: 10, repeats: 4, arm: true,
+                      setup: "Two-block aligned stack at the stack region; re-place it between repeats (repeatability)."}
+  stack6:            {split: calibration, seconds: 10, repeats: 3, arm: true,
+                      setup: "Six-block aligned stack at the stack region (place by hand carefully); re-build between repeats."}
+  stack_steps:       {split: calibration, seconds: 5, repeats: 7, arm: true,
+                      setup: "Repeat k = 0..6: stack of k blocks at the stack region (k=0 empty). Enter k when asked."}
+  occlusion_static:  {split: calibration, seconds: 10, repeats: 3, arm: true,
+                      setup: "Arm held still above the stack region at three heights (torque on via arm_ui, or by hand + torque on)."}
+  occlusion_moving:  {split: calibration, seconds: 20, arm: true,
+                      setup: "Move the arm slowly back and forth above the workspace (arm_ui x/y/z moves). Used for latency (FK vs depth)."}
+  heldout_scenes:    {split: heldout, seconds: 5, repeats: 10, arm: true,
+                      setup: "Held-out: random mixes of separated blocks and 1-6 block stacks, different positions than above."}
+  heldout_occlusion: {split: heldout, seconds: 20, arm: true,
+                      setup: "Held-out: arm moving over a 3-block stack and loose blocks."}

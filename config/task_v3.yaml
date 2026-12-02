@@ -1,0 +1,82 @@
+# task_v3 (2026-11-30, docs/TASK_V3_PLAN.md): task_v2 + clutter / towers (in progress). Copied from task_v2.
+# Physical task definition, shared by simulation and hardware evaluation.
+# Frozen BEFORE final evaluation: change only by bumping `version` and recording why.
+version: task_v2
+# v2 (2026-11-29, docs/WIDER_DISTRIBUTION_PLAN.md): wider pick region and TCP box (real blocks land closer to the
+# base and further out), Kinect crop box carried here, grasp-quality terms (centred flat grasps for the stage-1 -> 2
+# handover). Reach / scripted-grasp sweeps in the plan.
+
+block:
+  # Block size [m]. Lying on the 23 x 75 mm face, 13 mm vertical thickness.
+  # status: measured (user, 2026-11-25: 1.3 x 2.3 x 7.5 cm). Still OPEN: per-block spread (calipers on all
+  # six, to narrow block_size_scale), mass, and edge rounding.
+  size_xyz: [0.075, 0.023, 0.013]   # long axis x (75), width y (23), thickness z (13)
+  bevel_m: 0.0005                   # provisional edge rounding radius
+  count: 12                         # v3: tower (<=5) + held/target + up to 9 loose (piles)
+
+workspace:                          # robot base frame (URDF base_link: x forward, y left, z up), metres
+  table_z: 0.0                      # table top = base plane (provisional; measure)
+  # Gripper-down reach (calibrated joint limits) caps the TCP at z ~0.10 m, and only for x in
+  # [0.17, 0.20] (scripts/sim_validate.py::check_reach). The stack region sits there; a six-block
+  # tower top is 78 mm, leaving ~30 mm clearance for the last block.
+  # v2: box AND ring (r = distance from the base axis). Excludes the dead zones of the scripted-grasp sweep: beside
+  # the base (bearing ~70 deg, r <= 0.12) and the far side corners (r >= 0.28).
+  pick_region:  {x: [0.07, 0.28], y: [-0.20, 0.20], r: [0.11, 0.28]}
+  in_hand_from_pick_region: true    # non-reverse in-hand starts drawn over the pick region (v1: hard-coded 15-22 cm)
+  stack_region: {center: [0.185, 0.0], half_extent: [0.008, 0.02], yaw_deg: [-20, 20]}
+  stack_keepout_m: 0.045            # min footprint clearance start-block <-> tower (open moving jaw reaches ~30 mm past a block edge)
+  min_block_separation_m: 0.02      # clearance between start-block footprints (open moving jaw needs ~2 cm)
+  bounds:                           # hard Cartesian limits for the commanded TCP
+    x: [0.06, 0.30]
+    y: [-0.08, 0.14]                # v3: this rig's allowed TCP area (config/hw_workspace.yaml, wall at -y); blocks outside it are in view but not targets
+    z: [-0.010, 0.10]               # v3: below the table in the controller frame -- the sim calibration error (joint offsets + frame height) otherwise pins the true TCP above grasp height; the table stops the pads
+  # Kinect crop box (v1 used config/camera_nominal.yaml::roi.workspace_box_m = the old TCP box). The hardware crop
+  # (stacking/camera.py) still reads camera_nominal -- a task_v2 policy on the arm needs hw to read this key.
+  crop_box_m: {x: [0.06, 0.30], y: [-0.22, 0.22], z: [0.0, 0.10]}
+
+control:
+  rate_hz: 10                       # policy rate
+  max_dpos_m: 0.010                 # per step, per axis (bounded Cartesian increment)
+  max_dyaw_deg: 8.0
+  gripper: absolute                 # action[4] in [-1, 1] -> gripper target open fraction [0, 1]
+  max_target_lead_m: 0.015          # commanded target may not lead the measured TCP by more than this
+                                    # (bounds the force a blocked arm presses with: ~6 N at the tip)
+  collapse: {xy_m: 0.005, drop_m: 0.005, tilt_deg: 10}   # a settled stack block moving this much = collapse
+
+success:                            # defined before final evaluation
+  settle_s: 2.0                     # after release + retreat, block must stay put this long
+  retreat_dz_m: 0.03                # gripper tip at least this far above the placed block top
+  aligned:
+    xy_tol_m: 0.005                 # block centre vs the block below (or stack-region centre for the base)
+    yaw_tol_deg: 5.0                # mod 180 (blocks are 180-degree symmetric)
+    tilt_tol_deg: 3.0
+    base_xy_tol_m: 0.015            # base block vs stack-region centre
+    base_yaw_tol_deg: 10.0
+  stable:                           # "stable but misaligned": supported and still, but outside `aligned`
+    max_settle_motion_m: 0.002      # displacement during the settling interval
+    max_xy_offset_m: 0.0115         # beyond this the COM leaves the 23 mm support width
+  height_level_m: 0.013
+
+episode:
+  max_steps_per_block: 120          # 12 s per placement at 10 Hz
+
+reward:                             # v2 grasp-quality terms (stacking/env.py::_grasp_quality)
+  grasp_quality:                    # q = ramp(|s|: offset_ok -> offset_zero) * ramp(tilt: tilt_ok -> tilt_zero)
+    offset_ok_m: 0.008              # s = held-block centre vs the jaw centre along the block's long axis
+    offset_zero_m: 0.020
+    tilt_ok_deg: 5.0
+    tilt_zero_deg: 20.0
+  lift_success_max_offset_m: 0.010  # stage-1 lift success counts only for a centred, flat grasp
+  lift_success_max_tilt_deg: 8.0
+  hang_tilt_deg: 30.0               # held, > hang_min_lift_m up and tilted more than this: end with hang_penalty
+  hang_min_lift_m: 0.02
+  hang_penalty: 2.0
+
+build:                              # stage 6: build until no pickable block is left, then go home and hold (done)
+  max_tower: 6                      # gripper-down reach caps the tower at 6 (a full tower = done even with blocks left)
+  home_tcp_m: [0.16, 0.10, 0.07]    # env.HOME_TCP: left of / behind the tower as seen from the Kinect
+  home_tol_m: 0.025                 # TCP within this of home (xy and z) ...
+  done_hold_steps: 15               # ... jaws open, nothing held, for 1.5 s = the done state (episode ends)
+  done_reward: 10.0                 # done with no pickable block left and the tower standing
+  premature_done_penalty: 5.0       # done while a pickable block remains
+  steps_per_block: 250              # episode budget: steps_per_block * (pickable + 1)

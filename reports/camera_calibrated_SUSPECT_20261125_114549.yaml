@@ -1,0 +1,77 @@
+version: cam_calibrated_20261125_114549_extrinsics
+depth_mode:
+  width: 512
+  height: 424
+  fps: 30
+  unit: mm
+  invalid: 0
+  source: libfreenect2 Frame::Depth (undistorted via Registration::apply)
+intrinsics:
+  fx: 367.797
+  fy: 367.797
+  cx: 259.496
+  cy: 209.888
+  status: measured
+range_m:
+- 0.5
+- 4.5
+filters:
+  bilateral: true
+  edge_aware: true
+  status: libfreenect2 defaults; binding does not change them
+extrinsics:
+  status: measured
+  T_rc:
+  - - -0.06403020704890634
+    - -0.6883403615237733
+    - 0.7225563502472285
+    - -1.1249200949435214
+  - - -0.8700161634339861
+    - -0.3161706255185728
+    - -0.3782961946977552
+    - 0.13786162984706438
+  - - 0.48884763265140346
+    - -0.652858087379268
+    - -0.5786227698549397
+    - 0.683292707752811
+  - - 0.0
+    - 0.0
+    - 0.0
+    - 1.0
+  source: 20261125_114549_extrinsics
+  table_z_m: -0.005141951079548486
+  residual_median_m: 0.0009972583716356344
+  residual_p90_m: 0.003278969811692907
+  n_pixels: 12329
+  pos_std_m:
+  - 8.03853006448754e-06
+  - 6.497477474957525e-06
+  - 7.320339277877556e-06
+  rot_std_deg:
+  - 0.002239388724089147
+  - 0.001627102161423027
+  - 0.0022354911975605626
+  table_z_std_m: 9.13728370028338e-06
+  arm_inlier_frac_5mm: 0.06394420840399334
+  arm_icp_median_m: 0.04230157453301685
+  verdict: 'SUSPECT: check reports/calibration_overlay.png; re-record with more varied
+    poses or pass --init-pos/--init-look'
+roi:
+  workspace_box_m:
+    x:
+    - 0.11
+    - 0.27
+    y:
+    - -0.17
+    - 0.17
+    z:
+    - 0.0
+    - 0.1
+  policy_size:
+  - 96
+  - 96
+  native_roi:
+  - 128
+  - 33
+  - 110
+  - 110

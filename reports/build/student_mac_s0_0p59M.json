@@ -1,0 +1,68 @@
+{
+ "driver": "student",
+ "ckpt": "runs/mac_build_s0/ckpt_000585600.pt",
+ "steps": 585600,
+ "per_count": {
+  "0": {
+   "n": 12,
+   "stop_ok": 0.4166666666666667,
+   "complete": 0.4166666666666667,
+   "premature": 0.0,
+   "timeout": 0.5833333333333334,
+   "collapse": 0.0,
+   "stacked": 0.0,
+   "n_pick": 0.0,
+   "aligned_of_placed": null,
+   "steps": 162.83333333333334
+  },
+  "1": {
+   "n": 12,
+   "stop_ok": 0.0,
+   "complete": 0.0,
+   "premature": 0.3333333333333333,
+   "timeout": 0.6666666666666666,
+   "collapse": 0.0,
+   "stacked": 0.0,
+   "n_pick": 1.0,
+   "aligned_of_placed": null,
+   "steps": 352.9166666666667
+  },
+  "2": {
+   "n": 12,
+   "stop_ok": 0.0,
+   "complete": 0.0,
+   "premature": 0.0,
+   "timeout": 1.0,
+   "collapse": 0.0,
+   "stacked": 0.0,
+   "n_pick": 2.0,
+   "aligned_of_placed": null,
+   "steps": 750.0
+  },
+  "3": {
+   "n": 12,
+   "stop_ok": 0.0,
+   "complete": 0.0,
+   "premature": 0.3333333333333333,
+   "timeout": 0.6666666666666666,
+   "collapse": 0.0,
+   "stacked": 0.0,
+   "n_pick": 3.0,
+   "aligned_of_placed": null,
+   "steps": 648.25
+  }
+ },
+ "all": {
+  "n": 48,
+  "stop_ok": 0.10416666666666667,
+  "complete": 0.10416666666666667,
+  "premature": 0.16666666666666666,
+  "timeout": 0.7291666666666666,
+  "collapse": 0.0,
+  "stacked": 0.0,
+  "n_pick": 1.5,
+  "aligned_of_placed": null,
+  "steps": 478.5
+ },
+ "minutes": 12.812712228298187
+}
