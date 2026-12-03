@@ -1,6 +1,6 @@
 # simulation-is-all-you-need
 
-An **SO-101 robot arm learning to stack wooden blocks**. We train it in a MuJoCo simulation of the real rig: a Kinect v2 depth camera, a wrist RGB camera and a Mac. Then we bring it to the real arm. On social media the project goes by **Plucky** (@pluckyarm).
+An **SO-101 robot arm learning to stack wooden blocks**. We train it in a MuJoCo simulation of the real rig: a Kinect v2 depth camera, a wrist RGB camera and a Mac. Then we bring it to the real arm.
 
 <p align="center">
   <img src="docs/media/student_sim_1block.gif" width="480" alt="Simulated SO-101: the camera-only student picks a block, stacks it, goes home and stops by itself"><br>
