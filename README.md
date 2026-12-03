@@ -1,29 +1,60 @@
 # simulation-is-all-you-need
 
-An **SO-101 robot arm learning to stack wooden blocks**. We train it in a MuJoCo simulation of the real rig: a Kinect v2 depth camera, a wrist RGB camera and a Mac. Then we bring it to the real arm.
+An **SO-101 robot arm that stacks wooden blocks**: a 3D-printed hobby arm, a Kinect v2, a wrist camera and a Mac.
+
+**On the real arm, it already builds towers.** A scripted teacher surveys the table with the wrist camera, then for each block it:
+1. picks the block;
+2. carries it to the tower;
+3. lowers it on top with the yaw aligned;
+4. squeezes the top two layers flush.
+
+It has built 3-block towers on its own, starting from a messy table. Alongside that, we train a **camera-only learned student** in a MuJoCo simulation of the same rig to do the whole job without any scripted perception. The student is sim-only so far.
 
 <p align="center">
-  <img src="docs/media/student_sim_1block.gif" width="480" alt="Simulated SO-101: the camera-only student picks a block, stacks it, goes home and stops by itself"><br>
-  <em>Sim, 2x speed: the camera-only student sees no block positions. It stacks one block, goes home and decides on its own that it is done.</em>
+  <img src="docs/media/real_tower_place_block3.gif" width="720" alt="Real SO-101 placing the third block on a tower: Kinect view on the left, wrist camera on the right"><br>
+  <em>Real arm, 2x speed: block 3 goes on the tower, then the jaws squeeze the layers flush. Kinect view on the left, wrist camera on the right. Scripted wrist-camera teacher, no learned policy.</em>
 </p>
 
 <p align="center">
   <img src="reports/tower_3blocks_kinect.jpg" width="420" alt="The real SO-101 arm next to a 3-block tower it built">
   <img src="reports/tower_3blocks_wrist.png" width="300" alt="The same tower seen from the wrist camera"><br>
-  <em>Real arm: a 3-block tower. This one was built by the <strong>hand-coded</strong> wrist-camera pipeline, not by the learned policy.</em>
+  <em>The finished 3-block tower, from the side and from the wrist camera.</em>
 </p>
 
-## Status, honestly
+## Status
 
 | Piece | Where it stands |
 |---|---|
-| Simulation of the rig (arm, blocks, Kinect, wrist camera, randomisation) | Works. It is used for everything below. |
+| **Real-arm tower (scripted wrist-camera teacher)** | **Works: 3-block towers built from a messy table.** It uses [`scripts/scripted_tower.py`](scripts/scripted_tower.py). It handles blocks on their edge, tangles and touching blocks, and re-measures the tower after each placement. It stopped at 3 only because no more blocks were left in reach. |
+| Simulation of the rig (arm, blocks, Kinect, wrist camera, randomisation) | Works. It is used for all training. |
 | Scripted expert (privileged, sim only) | 90–100 % complete on 0–2-block scenes, 84 % on 3 blocks, 65 % on 4 blocks. Correct stop 96 %. |
-| **Learned camera-only student** | **Sim only so far.** From the home pose: empty table ~80–90 % correct stop, **1-block scenes ~25 % complete**, 2+ blocks rarely complete. It plateaued at around 1.7–2.1M steps; see [`docs/BUILD_STUDENT.md`](docs/BUILD_STUDENT.md). |
-| Real-arm tower | **3 blocks, hand-coded.** It uses [`scripts/scripted_tower.py`](scripts/scripted_tower.py): wrist-camera colour segmentation plus a scripted grasp and place. It has no learned policy. |
-| Learned student on the real arm | **Not tried yet.** First it has to finish 1-block scenes reliably in sim, and it needs a small hardware runner for `TemporalStudent`. |
+| Learned camera-only student | **Sim only so far.** From the home pose: empty table ~80–90 % correct stop, **1-block scenes ~25 % complete**, 2+ blocks rarely complete. See [`docs/BUILD_STUDENT.md`](docs/BUILD_STUDENT.md). |
+| Learned student on the real arm | **Not tried yet.** First it has to finish 1-block scenes reliably in sim. |
 
-Earlier learned policies (the stage-1 grasp/lift students) were run on the real arm and could lift blocks. They were not reliable enough to build a tower. That is why the scripted tower exists.
+The teacher is hand-coded perception and motion, not a learned policy. The learned student's goal is to replace it with a policy that runs from camera pixels alone.
+
+## The real-arm tower teacher
+
+[`scripts/scripted_tower.py`](scripts/scripted_tower.py) with [`stacking/wrist_locate.py`](stacking/wrist_locate.py). All motion goes through the `stacking/hw.py` safety wrapper.
+
+```mermaid
+flowchart LR
+  cal["Kinect self-calibration<br/>table plane + moving-arm ICP<br/>(re-solved if the camera moved)"] --> survey
+  survey["Wrist-camera survey<br/>arm sweeps poses; wood-colour<br/>segmentation, CAD jaw mask,<br/>split touching blocks"] --> pick["Pick the nearest flat block<br/>refine with the camera turned 90°,<br/>top-down grasp across the block"]
+  pick --> touch{"Touch test:<br/>block on its edge?"}
+  touch -- "yes" --> topple["Topple / flatten sweep"] --> survey
+  touch -- "no" --> carry["Lift and carry to the tower"]
+  carry --> place["Lower onto the MEASURED top block,<br/>yaw aligned, release"]
+  place --> squeeze["Squeeze: open jaws span the top two<br/>layers, close, open → flush"]
+  squeeze --> check["Re-measure the tower height"]
+  check -- "next level" --> survey
+  check -- "tower failed" --> undo["Take the remains apart, restart<br/>(run_scripted_tower.sh)"]
+```
+
+Lessons that made it work:
+- **Wrist camera over Kinect for block positions.** The Kinect's camera-to-robot transform kept drifting because the camera got bumped, and daylight washes out table depth near the window.
+- **Place on the measured top block**, not on the nominal tower spot.
+- **The squeeze step** gives mechanical alignment across the block width and in yaw. It is what made 3-high towers come out flush.
 
 ## How it fits together
 
