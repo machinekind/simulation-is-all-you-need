@@ -101,6 +101,11 @@ flowchart LR
 
 ### Inside the student
 
+<p align="center">
+  <img src="docs/media/student_sim_1block.gif" width="480" alt="Simulated SO-101: the camera-only student stacks one block, goes home and stops by itself"><br>
+  <em>Sim, 2x speed: the learned student, which sees no block positions, stacks one block and decides on its own that it is done.</em>
+</p>
+
 The student gets **no block positions, no tower level and no task state**. It sees only:
 - the Kinect depth crop;
 - wrist-camera depth from Depth Anything;
