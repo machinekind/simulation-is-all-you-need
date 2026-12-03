@@ -164,3 +164,7 @@ build:
   unpickable_kind_probs: {value: {out_of_reach: 0.3, outside_area: 0.3, on_edge: 0.25, table_edge: 0.15}, status: design}
   pile_prob:         {value: 0.25, status: design, note: "per episode: drop 1-2 pickable blocks onto other pickable ones"}
   block_separation_m: {dist: categorical, values: [0.0, 0.005, 0.02], probs: [0.1, 0.35, 0.55], status: design, note: "fewer touching pairs than v3: a jaw-blocked block is still 'pickable' (the expert tries)"}
+  # grasp-focused starts (2026-12-03, overnight run): the camera student hovered 5-10 mm off-centre and never reached
+  # the grasp / carry / place states by itself. Defaults 0 = start at home; build_dagger.py --near-start / --hand-start.
+  near_start_prob:   {value: 0.0, status: design, note: "TCP 0-2.5 cm off a pickable block, 1.5-4 cm above it"}
+  in_hand_start_prob: {value: 0.0, status: design, note: "a pickable block already in the jaws over the pick region"}

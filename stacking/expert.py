@@ -105,7 +105,11 @@ class ScriptedExpert:
             exy = float(np.linalg.norm(dxy))
             dyaw = float(wrap_pi2(sy - y))
             # carry height: full clearance while > 8 mm / 6 deg off, down to touching when within 1.5 mm / 2 deg
-            off = max(_ramp(exy, 0.0015, 0.008), _ramp(abs(dyaw), np.deg2rad(2), np.deg2rad(6)))
+            # build (stage 6), first block on the EMPTY spot: nothing to see there, and a camera student's robot-frame
+            # estimate is ~1 cm off (calibration noise) -- the base only needs 15 mm, so ask for 8 mm, not 2 mm
+            loose = e.stage == 6 and not e.stack
+            r0, r1, rel = (0.006, 0.015, 0.008) if loose else (0.0015, 0.008, 0.002)
+            off = max(_ramp(exy, r0, r1), _ramp(abs(dyaw), np.deg2rad(2), np.deg2rad(6)))
             h_goal = 0.001 + self.CLEAR * off
             if exy > 0.03:
                 h_goal = self.CLEAR + 0.01                        # far: carry high
@@ -120,7 +124,7 @@ class ScriptedExpert:
                 lat = np.zeros(2)
             a[4] = -1.0
             go(tcp_t + np.array([lat[0], lat[1], h_goal - h]), dyaw, zlim=1.0 if h > 0.01 else 0.4)
-            if exy < 0.002 and abs(dyaw) < np.deg2rad(2.5) and h < 0.003:
+            if exy < rel and abs(dyaw) < np.deg2rad(4.0 if loose else 2.5) and h < 0.003:
                 a[4] = 1.0
                 self.phase = "release"
             else:
@@ -165,11 +169,25 @@ class ScriptedExpert:
         p_blk = p.copy()
         xg = e.data.xmat[self._gbody()].reshape(3, 3)[:, 0]      # gripper x: fixed jaw (-) -> moving jaw (+)
         xg = np.array([xg[0], xg[1], 0.0]) / max(1e-6, float(np.hypot(xg[0], xg[1])))
-        p = p - self.PAD_CLEAR * xg                               # TCP target: block sits PAD_CLEAR toward the moving jaw
+        b6 = e.stage == 6
+        p = p - (0.006 if b6 else self.PAD_CLEAR) * xg            # TCP target: block sits PAD_CLEAR toward the moving jaw
         dyaw = self._reachable(float(wrap_pi2(y - yaw_t)), qm)
         exy = float(np.linalg.norm(p[:2] - tcp_t[:2]))
+        if b6:
+            # build: the open jaws (42 mm) leave ~+-6 mm across the 23 mm block (6 mm aim offset) but along its 75 mm
+            # length 10-15 mm hardly matters -- weigh the length-wise error 1/2.5 (2026-12-03: the camera student hovered
+            # 3-6 mm off and never got a "descend" label under the isotropic test)
+            dd = p[:2] - tcp_t[:2]
+            u = np.array([np.cos(y), np.sin(y)])
+            exy = float(np.hypot(dd @ np.array([-u[1], u[0]]), (dd @ u) / 2.5))
         # descend as it centres; the pad bottoms (9 mm below the TCP) stay above the block top until within ~2.5 mm
-        off = max(_ramp(exy, 0.0015, 0.007), _ramp(abs(dyaw), np.deg2rad(2), np.deg2rad(6)))
+        # build (stage 6): wider centring before the descent (the open jaws leave ~+-8 mm around the block); the camera
+        # student hovered 5-10 mm off-centre forever under the 1.5-7 mm ramp (2026-12-03)
+        # 2026-12-03 hover diagnosis (scripts/diag/hover_diag.py): the student hovered at ~7 mm / 4-5 deg, right at this
+        # gate, getting "stay high, centre" labels it could not act on -- build gate widened to the open jaws' tolerance
+        g0, g1, gat = (0.005, 0.012, 0.007) if e.stage == 6 else (0.0015, 0.007, 0.003)
+        y0, y1, yat = (4.0, 9.0, 6.0) if e.stage == 6 else (2.0, 6.0, 4.0)
+        off = max(_ramp(exy, g0, g1), _ramp(abs(dyaw), np.deg2rad(y0), np.deg2rad(y1)))
         # grasp height: pad bottoms (9 mm below the TCP) 2 mm above the block's bottom face. Aiming the TCP at the
         # block centre pressed both pads into the table and the moving jaw's tip dragged instead of closing
         # (2026-11-30); it also keeps the pads off whatever block a pile block rests on.
@@ -181,7 +199,7 @@ class ScriptedExpert:
             if _rect_dist(tcp_t[:2], e._footprint(e.stack[-1])) < 0.04:
                 z_goal = max(z_goal, min(self.TCP_MAX, top[2] + self.PAD_BOTTOM + 0.012))
         dz = tcp_t[2] - p[2]
-        at_grasp = exy < 0.003 and abs(dyaw) < np.deg2rad(4) and dz < grasp_dz + 0.003
+        at_grasp = exy < gat and abs(dyaw) < np.deg2rad(yat) and dz < grasp_dz + 0.003
         # missed grasp (Markov: current jaw opening and speed): jaws commanded closed, well short of open, stopped, and
         # no block between both pads (a pad sitting on the block edge, or closed past it) -> open and back off up; the
         # approach rule then retries. Without this the expert sat closed on top of / beside the block for the rest of

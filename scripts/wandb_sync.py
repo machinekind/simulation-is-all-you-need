@@ -20,8 +20,7 @@ Usage (from the repo root):
 
 Naming: W&B run name = <start date>_<HHMM>_<run>, e.g. 2026-12-02_1822_mac_build_s0, so
 sorting by name = by start date. Tag/job_type = trainer kind (build_dagger / dagger / ppo).
-Metric names, grouping and the plain-language glossary come from scripts/tb_sync.py
-(tag_for, DESC); the glossary is put in each run's notes and in the report.
+Metric names/grouping: tag_for(); plain-language glossary: DESC / PREFIX_DESC below; the glossary is put in each run's notes and in the report.
 X axis: "steps" (env steps) when the record has it, else "data", else "it".
 State (W&B run id + byte offset per run): runs/_wandb/state.json. W&B's own files: runs/_wandb/.
 Load: one wandb service process and one open W&B run per live training; idle otherwise.
@@ -31,13 +30,116 @@ import fnmatch
 import hashlib
 import json
 import math
+import re
 import os
-import sys
 import time
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from tb_sync import RUNS, describe, run_label, tag_for  # noqa: E402
+ROOT = Path(__file__).resolve().parents[1]
+RUNS = ROOT / "runs"
+
+LOSS_KEYS = {"bc", "geo", "wgeo", "build", "loss", "entropy"}
+PERF_KEYS = {"sps", "roll_s", "beta", "std", "kl", "clipfrac", "bc_coef", "data", "it", "stage",
+             "reverse_r", "vp_scale", "fade", "lr"}
+SKIP_KEYS = {"steps"}
+
+
+def tag_for(k):
+    if k in SKIP_KEYS:
+        return None
+    m = re.match(r"(stu|pol)_c(\d+)_(.+)$", k)
+    if m:
+        return f"student_by_blocks/c{m[2]}_{m[3]}"
+    m = re.match(r"exp_c(\d+)_(.+)$", k)
+    if m:
+        return f"expert_by_blocks/c{m[1]}_{m[2]}"
+    if k.startswith(("stu_", "pol_")):
+        return "student/" + k.split("_", 1)[1]
+    if k.startswith("exp_"):
+        return "expert/" + k[4:]
+    if k in LOSS_KEYS or "loss" in k or k.startswith("aux_"):
+        return "loss/" + k
+    if k.startswith(("reward", "rc_", "success")) or k in ("placed_rate",):
+        return "reward/" + k
+    if k.startswith("ep_"):
+        return "episode/" + k[3:]
+    if k in PERF_KEYS or k.startswith("t_"):
+        return "perf/" + k
+    return "misc/" + k
+
+
+# Shown under each chart (Scalars tab) / in the card's info tooltip (Time Series tab).
+W = "Rolling window of the last 300 finished episodes."
+DESC = {
+    # build_dagger.py losses (lower = better)
+    "loss/bc": "Behaviour-cloning loss: how far the student's actions are from the expert's labels. Main imitation loss; lower is better.",
+    "loss/geo": "Aux loss: predict block geometry (privileged positions) from the Kinect features. Lower = encoder sees where blocks are.",
+    "loss/wgeo": "Aux loss: predict block geometry from the wrist-camera features (masked to visible blocks). Lower is better.",
+    "loss/build": "Aux loss on the temporal head: predict build-state labels (done / holding / progress) from the 3.1 s history. Lower is better.",
+    "loss/loss": "Total training loss (dagger.py: BC loss on expert labels).",
+    "loss/pi_loss": "PPO policy (clipped surrogate) loss. Sign/size are not a quality signal on their own.",
+    "loss/v_loss": "PPO value-function regression loss.",
+    "loss/entropy": "PPO policy entropy term (higher = more exploration).",
+    # student / expert episode outcomes
+    "student/complete": "Student success rate: episode ended with every pickable block stacked, then went home and held still. " + W + " THE headline metric.",
+    "student/stop_ok": "Student ended the episode correctly (stopped at home, nothing held) -- task-level success flag. " + W,
+    "student/premature": "Student went home and stopped while pickable blocks were still left (-5 penalty). " + W,
+    "student/timeout": "Episode hit the step limit without the student declaring done. High = student wanders/circles. " + W,
+    "student/collapse": "Tower fell over during the episode. " + W,
+    "student/stacked": "Mean number of blocks the student added to the tower per episode. " + W,
+    "student/aligned_of_placed": "Of blocks the student placed, fraction placed aligned on the tower. Empty until something is placed.",
+    "student/n": "Episodes in the student window (caps at 300). Low early = rates are noisy.",
+    "student/placed": "Fraction of episodes where the policy placed the block (dagger.py stage-2).",
+    "student/aligned": "Fraction of episodes where the placed block was aligned (dagger.py stage-2).",
+    "student/grasp": "Fraction of episodes with a successful grasp (dagger.py).",
+    "student/eps": "Policy-driven episodes finished this iteration (dagger.py).",
+    "expert/complete": "Scripted expert's success rate on the same scenes = ceiling for the student. " + W,
+    "expert/stop_ok": "Expert ended the episode correctly. " + W,
+    "expert/n": "Episodes in the expert window (caps at 300).",
+    "expert/placed": "Expert place rate (dagger.py).",
+    "expert/aligned": "Expert aligned-place rate (dagger.py).",
+    # DAgger / speed
+    "perf/beta": "DAgger mixing: probability an env is driven by the expert instead of the student. Decays over training; labels are always the expert's.",
+    "perf/sps": "Env steps per second (training throughput on this machine).",
+    "perf/roll_s": "Seconds spent collecting rollouts per iteration.",
+    "perf/it": "Training iteration number.",
+    "perf/data": "Expert-labelled samples collected so far (dagger.py).",
+    "perf/std": "PPO action noise (mean std).",
+    "perf/kl": "PPO approx KL between old and new policy per update; spikes = unstable updates.",
+    "perf/clipfrac": "Fraction of PPO samples hitting the clip range.",
+    "perf/stage": "PPO curriculum stage (promoted when success passes a threshold).",
+    "reward/reward_mean": "PPO mean per-step reward over the rollout.",
+    "reward/placed_rate": "PPO: fraction of recent episodes that placed a block.",
+}
+PREFIX_DESC = [
+    (r"^student_by_blocks/c(\d+)_complete$", "Student success rate on episodes that started with {0} pickable blocks (4 = 4 or more). " + W),
+    (r"^student_by_blocks/c(\d+)_n$", "Number of episodes in the window that started with {0} pickable blocks."),
+    (r"^reward/success_s(\d+)$", "PPO success rate at curriculum stage {0}."),
+    (r"^reward/rc_(.+)$", "PPO reward component '{0}', mean per episode."),
+    (r"^episode/(.+)$", "PPO episode stat '{0}', mean over recent episodes."),
+    (r"^perf/t_(.+)$", "Seconds per iteration spent in '{0}' (profiling)."),
+    (r"^loss/aux_(.+)$", "Auxiliary loss '{0}' (geometry prediction from camera features). Lower is better."),
+]
+
+
+def describe(tag):
+    if tag in DESC:
+        return DESC[tag]
+    for pat, txt in PREFIX_DESC:
+        m = re.match(pat, tag)
+        if m:
+            return txt.format(*m.groups())
+    return ""
+
+
+def run_label(f):
+    """'2026-12-02_1822_mac_build_s0': run start date first so TensorBoard's name sort is by date.
+
+    Uses the metrics.jsonl creation time (stable while the run keeps appending)."""
+    st = f.stat()
+    t = getattr(st, "st_birthtime", st.st_mtime)
+    return time.strftime("%Y-%m-%d_%H%M_", time.localtime(t)) + f.parent.name
+
 
 
 
@@ -45,9 +147,10 @@ def load_env(path=RUNS.parent / ".env"):
     """Put WANDB_* lines from the repo's .env into os.environ (already-set variables win)."""
     try:
         text = path.read_text()
-    except OSError as e:  # missing, or blocked (e.g. a sandboxed shell)
-        if path.exists():
-            print(f"[wandb_sync] can't read {path}: {e}", flush=True)
+    except FileNotFoundError:
+        return
+    except OSError as e:  # blocked (e.g. a sandboxed shell)
+        print(f"[wandb_sync] can't read {path}: {e}", flush=True)
         return
     for line in text.splitlines():
         line = line.strip()
@@ -169,7 +272,6 @@ class Uploader:
 def make_report():
     """Live 'Training progress' report: charts grouped by question, with the glossary inline."""
     import wandb_workspaces.reports.v2 as wr
-    from tb_sync import DESC
     api = wandb.Api()
     ent = api.default_entity
     try:  # the project only exists after the first upload; create it so the report can point at it

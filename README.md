@@ -1,144 +1,236 @@
-# soarm101 — home VLA rig on a Mac
+# simulation-is-all-you-need
 
-A Seeed **SO-ARM101 Pro** follower arm and a **Kinect v2** (RGB + depth), driven from a Mac with
-[LeRobot](https://github.com/huggingface/lerobot) 0.7.0. The goal is a home setup for VLA
-research: record demonstrations into a LeRobot dataset, then train SmolVLA / π0 / ACT on them.
-A wrist camera and leader-arm teleop come later.
+An **SO-101 robot arm learning to stack wooden blocks**. We train it in a MuJoCo simulation of the real rig: a Kinect v2 depth camera, a wrist RGB camera and a Mac. Then we bring it to the real arm. On social media the project goes by **Plucky** (@pluckyarm).
 
-What works today:
+<p align="center">
+  <img src="docs/media/student_sim_1block.gif" width="480" alt="Simulated SO-101: the camera-only student picks a block, stacks it, goes home and stops by itself"><br>
+  <em>Sim, 2x speed: the camera-only student sees no block positions. It stacks one block, goes home and decides on its own that it is done.</em>
+</p>
 
-- **Web UI** (`scripts/arm_ui.py`, http://127.0.0.1:8642):
-  - joint sliders and gripper-tip **x/y/z targets** solved with IK (placo + SO-101 URDF);
-  - torque on/off;
-  - live Kinect RGB and depth streams;
-  - a **Record** button.
-- **Kinect v2 as a LeRobot camera:**
-  - the `lerobot_camera_kinect2` plugin (type `kinect2`);
-  - 640×360 RGB plus depth aligned to it pixel-for-pixel, in mm;
-  - about 30 fps.
-- **Recorder** (`scripts/recorder.py`) writes LeRobot episodes to `data/soarm101_kinect`. Each frame holds:
-  - `observation.state`: the 6 joints;
-  - `action`: the commanded joint goals;
-  - `observation.images.front` (RGB) and `observation.images.front_depth` (depth);
-  - the task text.
+<p align="center">
+  <img src="reports/tower_3blocks_kinect.jpg" width="420" alt="The real SO-101 arm next to a 3-block tower it built">
+  <img src="reports/tower_3blocks_wrist.png" width="300" alt="The same tower seen from the wrist camera"><br>
+  <em>Real arm: a 3-block tower. This one was built by the <strong>hand-coded</strong> wrist-camera pipeline, not by the learned policy.</em>
+</p>
 
-  Tested on one 183-frame episode at 30.1 fps.
+## Status, honestly
 
-## Depth-only sim-to-real block stacking (`stacking/`)
+| Piece | Where it stands |
+|---|---|
+| Simulation of the rig (arm, blocks, Kinect, wrist camera, randomisation) | Works. It is used for everything below. |
+| Scripted expert (privileged, sim only) | 90–100 % complete on 0–2-block scenes, 84 % on 3 blocks, 65 % on 4 blocks. Correct stop 96 %. |
+| **Learned camera-only student** | **Sim only so far.** From the home pose: empty table ~80–90 % correct stop, **1-block scenes ~25 % complete**, 2+ blocks rarely complete. It plateaued at around 1.7–2.1M steps; see [`docs/BUILD_STUDENT.md`](docs/BUILD_STUDENT.md). |
+| Real-arm tower | **3 blocks, hand-coded.** It uses [`scripts/scripted_tower.py`](scripts/scripted_tower.py): wrist-camera colour segmentation plus a scripted grasp and place. It has no learned policy. |
+| Learned student on the real arm | **Not tried yet.** First it has to finish 1-block scenes reliably in sim, and it needs a small hardware runner for `TemporalStudent`. |
 
-A MuJoCo simulation of this exact rig, plus PPO training, Kinect recording/calibration/replay tools and a
-safety-wrapped hardware evaluator. The goal is to build a six-block tower from depth alone. Read these first:
-- [`docs/HARDWARE_CONTRACT.md`](docs/HARDWARE_CONTRACT.md): frames, units, actions, observations, safety, open items.
-- [`docs/SIM2REAL_REPORT.md`](docs/SIM2REAL_REPORT.md): what is implemented, simulated results, real results (none yet), blockers.
+Earlier learned policies (the stage-1 grasp/lift students) were run on the real arm and could lift blocks. They were not reliable enough to build a tower. That is why the scripted tower exists.
 
-```bash
-uv pip install --python .venv/bin/python mujoco scipy tensorboard matplotlib   # once
-# Simulation (depth rendering needs OpenGL: run outside sandboxes that block the GPU)
-.venv/bin/python scripts/sim_validate.py                         # physics + integrity checks -> reports/sim_validation.json
-.venv/bin/python scripts/train.py --obs state --rand full --name diag_state --steps 8e6 --ent 0.002   # diagnostic only
-.venv/bin/python scripts/train.py --obs depth --rand full --name depth_full_s0 --seed 0 --steps 2e7
-.venv/bin/python scripts/evaluate.py --ckpt runs/depth_full_s0/latest.pt --task six_block --cond full --split select
-# Kinect suitability (step 2), camera calibration, replay
-.venv/bin/python scripts/kinect_record.py --list
-.venv/bin/python scripts/kinect_analyze.py
-.venv/bin/python scripts/calib_gui.py          # http://127.0.0.1:8643: quick setup (live view + workspace crop) or full calibration
-.venv/bin/python scripts/kinect_calibrate.py record --poses 15 && .venv/bin/python scripts/kinect_calibrate.py solve   # scripted alternative
-.venv/bin/python scripts/replay.py --ckpt runs/depth_full_s0/latest.pt --session data/kinect/heldout/<id> --video
-# Hardware (staged; freeze before held-out trials)
-.venv/bin/python scripts/hw_eval.py lowspeed
-.venv/bin/python scripts/freeze.py runs/depth_full_s0/<ckpt>.pt
-.venv/bin/python scripts/hw_eval.py one_on_base --ckpt runs/depth_full_s0/<ckpt>.pt --heldout --trials 20
-.venv/bin/python scripts/hw_report.py
+## How it fits together
+
+```mermaid
+flowchart LR
+  subgraph SIM["MuJoCo sim of the rig (stacking/)"]
+    direction TB
+    scene["scene.py + env.py<br/>SO-101, table, 0-5 blocks,<br/>prebuilt towers, unreachable blocks"]
+    rand["Domain randomisation<br/>config/randomization_v3.yaml<br/>camera pose, lens, lighting,<br/>servo lag, calibration error"]
+    kin["Kinect ToF model<br/>sensor_model.py<br/>noise, holes, flying pixels,<br/>multipath, drift"]
+    wr["Wrist camera<br/>wrist.py<br/>random FOV / mount / distortion"]
+    da["Depth Anything V2 (frozen)<br/>da_obs.py<br/>wrist RGB → rel. depth,<br/>Kinect hole fill"]
+    scene --> kin & wr
+    rand --> scene
+    wr --> da
+    kin --> da
+  end
+
+  expert["Scripted expert<br/>expert.py<br/>(privileged: true block poses,<br/>Markov, sim only)"]
+  dagger["DAgger trainer<br/>scripts/build_dagger.py<br/>expert labels every visited state,<br/>β-mixed rollouts, ring buffer"]
+  student["Camera-only student<br/>temporal.py · TemporalStudent<br/>(no block positions)"]
+  evals["Sim evals<br/>scripts/diag/eval_build*.py<br/>reports/build/*.json<br/>W&B: scripts/wandb_sync.py"]
+
+  SIM -- "privileged state" --> expert
+  SIM -- "camera obs + proprio" --> dagger
+  expert -- "action labels" --> dagger
+  dagger --> student
+  student -- "drives rollouts (1-β)" --> SIM
+  student --> evals
+
+  subgraph REAL["Real rig (macOS)"]
+    direction TB
+    arm["SO-101 follower<br/>LeRobot 0.7 · STS3215 servos<br/>stacking/hw.py safety wrapper"]
+    kinect["Kinect v2<br/>libfreenect2 + own pybind11 binding<br/>lerobot_camera_kinect2/"]
+    wcam["Wrist cam 'USB HD Camera'<br/>scripts/wristcam_server.py"]
+    selfcal["Self-calibration<br/>kinect_selfcal.py<br/>table plane + moving-arm ICP"]
+    tower["Scripted tower (hand-coded)<br/>scripts/scripted_tower.py<br/>✔ 3 blocks"]
+    kinect --> selfcal --> arm
+    wcam --> tower --> arm
+  end
+
+  evals -. "when 1-block sim is reliable<br/>(not yet)" .-> REAL
 ```
+
+### Inside the student
+
+The student gets **no block positions, no tower level and no task state**. It sees only:
+- the Kinect depth crop;
+- wrist-camera depth from Depth Anything;
+- joint angles plus its previous action;
+- what it knows about its own camera.
+
+It has to see what is left to stack, and it decides by itself when to go home and stop.
+
+```mermaid
+flowchart TB
+  k["Kinect depth crop<br/>[depth, valid mask], holes filled by DA"] --> ek["Kinect encoder<br/>ResNet-18-small, sim-pretrained"]
+  w["Wrist RGB → Depth Anything V2<br/>normalised inverse depth"] --> ew["Wrist encoder<br/>ResNet-18-small"]
+  p["Proprio: 6 joints, velocities,<br/>previous action"] --> tok
+  c["Camera info vector"] --> tok
+  ek --> tok["Token MLP<br/>one token e_t per 10 Hz step"]
+  ew --> tok
+  tok --> buf["TokenBuffer: last 31 tokens (3.1 s)<br/>same padding in training and on the robot"]
+  buf --> tcn["Causal dilated temporal conv<br/>kernel 3, dilations 1-2-4-8 → h_t"]
+  tcn --> act["Action head<br/>Δxyz, yaw, gripper"]
+  tcn --> build["Build head (aux)<br/>p(done), level, blocks left, holding"]
+  tcn --> aim["Aim head (aux)<br/>gripper-frame offset to the expert's goal"]
+  ek --> geo["Geometry heads (aux)<br/>visible block / support geometry"]
+  ew --> geo
+  build --> stop{"StopRule<br/>p(done) > 0.5 and not holding<br/>for 5 steps"}
+  stop -- yes --> home["Scripted go-home from proprio<br/>→ hold 3 s → episode ends"]
+  act --> ctl["Cartesian controller<br/>stacking/control.py → IK → joint goals"]
+```
+
+The aux heads train on sim-only labels and are thrown away at deployment, except the build head, which feeds the stop decision. A **block-count curriculum** ([`scripts/diag/build_curriculum.py`](scripts/diag/build_curriculum.py)) and a **dedicated stop classifier** ([`scripts/stop_classifier.py`](scripts/stop_classifier.py)) are the current experiments against the plateau.
+
+## Key results (sim)
+
+From-home evaluation: the student drives and nothing is injected. "Complete" means every pickable block ended up in the tower **and** the student stopped correctly. There are 12–16 episodes per cell, so each number is about ±12 %.
+
+| Checkpoint | 0 blocks | 1 block | 2 blocks | Stacked / episode |
+|---|---|---|---|---|
+| 1.0M steps | 75 % | 0 % | 0 % | 0.02 |
+| 1.3M | 75 % | 8 % | 0 % | 0.13 |
+| 1.747M (aim head; `best_home_1p74M.pt`) | 81 % | 6 % | 6 % | 0.29 |
+| 1.94M, wider descent gate, stop rule | 94 % | 25 % | 0 % | — |
+| Curriculum run (vast) at 2.077M | — | 25 % | — | — |
+| Scripted expert, same scenes | 100 % | 96 % | 98 % | — |
+
+The changes that moved these numbers, in order, were:
+1. More gradient updates per step.
+2. A done state with no joint-speed test.
+3. Expert tolerances that a camera policy can actually meet.
+4. A 3 s home hold before the stop.
+5. The aim head.
+6. A wider descent gate.
+
+The main bottleneck is **millimetre placement from cameras**: the aim head's median error near a block is still about 10 mm. Full log: [`docs/BUILD_STUDENT.md`](docs/BUILD_STUDENT.md), [`reports/overnight_2026-12-03.md`](reports/overnight_2026-12-03.md).
 
 ## Setup
 
+macOS on Apple silicon, with Homebrew and [uv](https://github.com/astral-sh/uv) installed. The script below:
+- creates a Python 3.12 `.venv`;
+- installs LeRobot 0.7, MuJoCo, placo and the other dependencies;
+- builds libfreenect2 from source;
+- builds the Kinect pybind11 binding;
+- installs the arm calibration.
+
 ```bash
-./setup.sh                          # brew deps, .venv, libfreenect2 build, Kinect binding, calibration
-.venv/bin/python scripts/arm_ui.py  # [serial port]; default /dev/tty.usbmodem5B901033731
+./setup.sh
 ```
 
-The UI starts with torque **on** and holds the current pose. Ctrl-C turns torque off, which leaves the
-arm limp, and releases the Kinect.
+The sim needs OpenGL for depth rendering, so run it outside any sandbox that blocks the GPU. Depth Anything V2 Small is downloaded from Hugging Face on first use. After that, set `HF_HUB_OFFLINE=1`.
 
-## Layout
+Some optional tools read credentials from a git-ignored `.env`: `WANDB_API_KEY` for `scripts/wandb_sync.py`, and the vast.ai CLI login for `scripts/remote/`. Never commit it.
+
+## Running
+
+**Simulation, expert and student**
+
+```bash
+# sanity checks of the physics and scene
+.venv/bin/python scripts/sim_validate.py
+
+# scripted expert on build scenes, per block count
+.venv/bin/python scripts/diag/eval_build.py --episodes 40 --out reports/build/expert.json
+
+# train the camera-only build student with DAgger (Mac smoke test; real runs: see the script header)
+.venv/bin/python scripts/build_dagger.py --name smoke_build --envs 4 --groups 1 --steps 2000 --buffer 4000
+
+# GPU box (vast.ai): Depth Anything on the GPU, two env groups pipelined
+python scripts/build_dagger.py --name build_s0 --envs 36 --groups 2 --da-trt --init runs/vast_s2v3/latest.pt
+
+# evaluate a student from home, exactly as it would run on the robot (TokenBuffer, StopRule)
+HF_HUB_OFFLINE=1 .venv/bin/python scripts/diag/eval_build_student.py --ckpt runs/<run>/latest.pt \
+    --episodes 16 --out reports/build/<name>.json
+
+# videos of student episodes, live W&B charts of every run in runs/
+.venv/bin/python scripts/diag/student_success_videos.py --help
+.venv/bin/python scripts/wandb_sync.py
+```
+
+Older pipelines are still here: PPO with an asymmetric critic in `scripts/train.py`, state-teacher DAgger in `scripts/dagger.py`, and encoder pretraining in `scripts/pretrain_encoders.py`. Each script's docstring has its usage.
+
+**Real arm**
+
+```bash
+.venv/bin/python scripts/arm_ui.py            # web UI on :8642 (sliders, xyz IK, Kinect streams, record)
+.venv/bin/python scripts/calib_gui.py         # camera setup on :8643 (live depth, workspace crop)
+.venv/bin/python scripts/wristcam_server.py   # wrist cam on :8650; run it from Terminal.app (camera permission)
+
+# hand-coded wrist-camera tower (self-calibrates the Kinect at start)
+.venv/bin/python scripts/scripted_tower.py --scan-only
+.venv/bin/python scripts/scripted_tower.py --levels 3
+LEVELS=4 scripts/run_scripted_tower.sh        # retries from level 0 on a failed tower
+
+# staged evaluation of learned (ActorCritic) policies: lowspeed → pick_replace → one_on_base → …
+.venv/bin/python scripts/hw_eval.py lowspeed
+```
+
+All real-arm motion goes through `stacking/hw.py`, which checks:
+- box limits;
+- an obstacle map;
+- self-collision;
+- contact and lag;
+- servo load and temperature.
+
+Ctrl-C holds the pose. The 12 V switch is the hard stop.
+
+## Hardware
+
+- **Arm:** Seeed SO-ARM101 Pro (SO-101), STS3215 servos, driven through [LeRobot](https://github.com/huggingface/lerobot) 0.7.0. The follower **needs the 12 V supply**: on 5 V its servos answer on the bus but never move.
+- **Kinect v2:** runs through libfreenect2 (CPU depth pipeline, about 30 fps on Apple silicon) with our own pybind11 binding. It is packaged as a LeRobot camera plugin in [`lerobot_camera_kinect2/`](lerobot_camera_kinect2/). It needs a real USB 3 port. Its depth is mirrored relative to the policy crop, and `hw.py` undoes this.
+- **Wrist camera:** an HBV-W20217 board that shows up as "USB HD Camera". Pick it by name, not index, because indices shift when an iPhone camera appears. Intrinsics and the hand-eye mount correction live in `calibration/wristcam/`.
+- **Self-calibration:** the Kinect gets bumped, so [`stacking/kinect_selfcal.py`](stacking/kinect_selfcal.py) solves the camera pose on every run:
+  1. RANSAC fit of the table plane, which gives tilt and height;
+  2. FFT match of the moving-arm silhouette against the CAD model, which gives heading and xy;
+  3. constrained ICP with an arm depth-bias term.
+
+  `MoveWatch` re-checks for camera moves on every look.
+
+More detail: [`docs/HARDWARE_CONTRACT.md`](docs/HARDWARE_CONTRACT.md) covers frames, units, actions and safety, and [`docs/SIM2REAL_REPORT.md`](docs/SIM2REAL_REPORT.md) has what we learned about the Kinect, the servos and reach.
+
+## Repo layout
 
 | Path | What |
 |---|---|
-| `scripts/arm_ui.py`, `arm_ui.html` | The UI server (stdlib HTTP, MJPEG streams, JSON API: `/state`, `/record`, …) |
-| `scripts/recorder.py` | `Recorder`: a 30 Hz loop that writes into `LeRobotDataset` |
-| `scripts/kinect_grab.py` | Kinect smoke test: fps, depth stats, saves `kinect_preview.png` |
-| `scripts/status.py`, `scan_bus.py` | Read servo registers; scan the bus for IDs and baud rates |
-| `scripts/live_leader.py` | Live joint readout of the leader arm |
-| `scripts/test_follower_move.py` | The smallest real move: wrist_roll +10° and back |
-| `scripts/diag/` | One-off servo experiments from debugging the "servos answer but don't move" problem |
-| `lerobot_camera_kinect2/` | The LeRobot camera plugin, plus its own pybind11 binding to libfreenect2 (`pykinect2.cpp`, `build.sh`) |
-| `urdf/so101/` | SO-101 URDF and meshes (follower `so101_new_calib.urdf`, leader) |
-| `calibration/` | `my_follower` / `my_leader` calibration; `setup.sh` copies them into `~/.cache/huggingface/lerobot/calibration` |
+| `stacking/` | Core library. The sim is `scene.py`, `env.py`, `vecenv*.py`, `sensor_model.py`, `wrist.py` and `da_obs.py`. The expert is `expert.py` and `scripted.py`. The policies are `temporal.py` (build student) and `ppo.py` (ActorCritic). `control.py` is the controller. Hardware code is `hw.py`, `kinect_selfcal.py`, `wrist_live.py` and `wrist_locate.py`. `gpu/` holds batched GPU warps. |
+| `scripts/` | Entry points: training (`build_dagger.py`, `dagger.py`, `train.py`, `pretrain_encoders.py`, `stop_classifier.py`), evaluation (`evaluate.py`, `hw_eval.py`, `hw_report.py`), the real rig (`arm_ui.py`, `calib_gui.py`, `scripted_tower.py`, `wristcam_server.py`, `kinect_*.py`, `recorder.py`) and monitoring (`wandb_sync.py`, `status.py`). |
+| `scripts/diag/` | Evals (`eval_build*.py`, `build_curriculum.py`, `hover_diag.py`), calibration helpers (`calib_rig.py`, `wristcam_*`, `wrist_handeye_*`), and one-off servo and debug experiments. |
+| `scripts/remote/` | vast.ai launch scripts. They expect a logged-in `vastai` CLI and upload code only, never `.env`, `data/` or `runs/`. |
+| `config/` | Versioned task and randomisation configs (`task_v*.yaml`, `randomization_v*.yaml`), rig extrinsics, workspace crop, servo sysid and hardware offsets. |
+| `calibration/` | LeRobot arm calibration (follower and leader), plus wrist-camera intrinsics and mount correction. |
+| `teachers/` | Small frozen teacher checkpoints used to initialise students. |
+| `urdf/so101/` | SO-101 URDF and meshes. |
+| `lerobot_camera_kinect2/` | Kinect v2 LeRobot camera plugin and its libfreenect2 binding. |
+| `docs/` | Design notes and plans (`BUILD_STUDENT.md`, `HARDWARE_CONTRACT.md`, `SIM2REAL_REPORT.md`, `TASK_V3_PLAN.md`, …). |
+| `reports/` | Eval JSONs (`reports/build/`), figures, calibration overlays, real-vs-sim comparisons. Videos stay out of git. |
+| `runs/`, `data/` | **Not in git.** Checkpoints, training logs, recorded datasets and Kinect sessions. |
 
-## Things we learned
+### Cleanup ideas (not done yet, on purpose)
 
-### Power and servos
+These were left alone because training was running from this folder:
+- Group the hardware entry points into `scripts/hw/` and the sim evals into `scripts/eval/`. Both are still imported by path from other scripts and from live runs.
+- Move the old servo-debug scripts from `scripts/diag/` (`diag_*.py`, `debug_move*.py`, `dump_regs.py`) into `scripts/diag/servo_debug/`.
+- Delete the local `*.bak_*` backups. They are already git-ignored.
 
-- **The follower needs the 12 V adapter.** The Pro kit ships two supplies: 5 V for the leader and 12 V for the follower.
-  - On 5 V the follower's STS3215 servos answer on the bus, report sane positions, and accept goals — but never move.
-  - Two signs of a power problem: hours of register-level debugging (`scripts/diag/`) found nothing, and the 12 V adapter fixed it at once.
-  - If the servos stop answering altogether, check that the 12 V supply is on.
-- **USB drops** show up as `Failed to sync read 'Present_Position' … No such device or address`.
-  - The UI now reconnects the bus by itself: `disconnect(disable_torque=False)` + `connect()`.
-  - That path has not been tested with a real unplug yet.
-- **LeRobot's follower `connect()` leaves torque ON.** `configure()` runs inside `torque_disabled()`, which turns torque back on when it exits.
-  - So the UI turns torque on explicitly at startup, with goals set to the current pose. That way the UI state and the hardware agree.
-- **The soft P gain (16) makes joints sag under gravity.** They settle a few mm short of their goals.
-  - x/y/z moves therefore do a closed-loop touch-up, up to 4 times:
-    1. wait for the joints to settle;
-    2. measure the miss;
-    3. re-aim and re-solve the IK.
-  - It stops when the miss is under 3 mm or over 3 cm, and when the total re-aim offset passes 3 cm.
-- **Cancel moves on torque changes.** Each move runs in a thread with a `motion_id`; toggling torque bumps the id.
-  - Without this, a stale move thread once kept chasing a large miss after the user had toggled torque.
-- `ACCEL = 30`, written to the `Acceleration` register, gives gentle starts and stops. Joint limits come from calibration, minus a 3° margin.
+## License
 
-### Kinect v2 on macOS
-
-- **It needs a real USB 3 (5 Gb/s) port.** On a dock's USB 2 side, or anything that enumerates at 480 Mb/s, the device is detected but never streams.
-- **Build libfreenect2 from source:**
-  - CPU depth pipeline, OpenGL on, OpenCL off;
-  - TurboJPEG from Homebrew;
-  - `CMAKE_POLICY_VERSION_MINIMUM=3.5` for new CMake.
-- **`pylibfreenect2` doesn't build with current Cython**, so this repo has its own small pybind11 binding:
-  - `Kinect.get()` returns color, depth, IR, registered, and optional `color_depth`;
-  - the GIL is released while it waits for frames.
-- **Depth aligned to the color image** comes from `Registration::apply`'s "bigdepth" output:
-  - 1920×1082, with one padding row at the top and one at the bottom to strip;
-  - pixels with no reading are `+inf`. Map them to 0 *before* the uint16 cast, otherwise they become 65535 and coverage looks like 100%.
-  - Resize depth with nearest-neighbour so object edges don't get mixed depths.
-  - Real coverage in a room is about 40–50%. Windows and glare kill the depth.
-- Opening the device on macOS sometimes fails (`LIBUSB_ERROR_OTHER`). `connect()` retries 4 times.
-- The CPU pipeline gives about 30 fps on Apple silicon.
-
-### LeRobot plumbing
-
-- **Third-party cameras plug in by package name.**
-  - Any installed package named `lerobot_camera_*` is imported.
-  - `@CameraConfig.register_subclass("kinect2")` registers the config.
-  - The factory finds the camera class by dropping "Config" from the config class name.
-  - For depth, implement `use_depth` and `read_latest_depth()`.
-- **A `(H, W, 1)` feature becomes a depth map** in `hw_to_dataset_features`.
-- **Use `save_episode(parallel_encoding=False)` when recording from inside an app.**
-  - The default encodes video in a process pool. Its spawned workers re-import the main script, and here that would reconnect the arm.
-  - Also call `finalize()` after each episode so the parquet files are closed, and reopen with `LeRobotDataset.resume()`.
-- `lerobot[dataset]` is needed for recording; it brings `datasets` and `torchcodec`.
-- OpenCV, PyAV and Homebrew ffmpeg each bundle FFmpeg/SDL dylibs. macOS warns about duplicate objc classes. This has been harmless so far.
-
-### Working with the arm
-
-- **Keep test moves small.** There is expensive equipment within reach, so use a few degrees, or wrist_roll first.
-- The arm on the Mac's USB is the follower (`my_follower`). The leader isn't wired for teleop yet.
-- Aim the Kinect at the workspace, not at the room: in the first test the arm was a small part of the frame.
-
-## Next
-
-- Leader-arm teleop while recording; demos are better than moving sliders.
-- A wrist camera.
-- Collect episodes and fine-tune SmolVLA.
+Not chosen yet. Until a license is added, all rights are reserved. The SO-101 URDF and meshes come from the [SO-ARM100 project](https://github.com/TheRobotStudio/SO-ARM100) under its own license.

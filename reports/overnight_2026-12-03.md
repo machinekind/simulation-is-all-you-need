@@ -1,0 +1,26 @@
+# Overnight log 2026-12-03
+
+- 00:52 — restarted grasp-focused run at 1.03M steps, 42 sps, beta 0.25; stacked 0.13/ep (was 0.04, n=32), blocks-scene complete 0 %, empty-scene 100 % (n=4). 1M eval: empty 75 %, blocks 0 % (hovers 5-10 mm off, 1-1.5 cm high). Wrist cam stale (16 h) — tower skipped.
+- 01:22 — 1.10M steps, 35 sps; stacked 0.14/ep (n=139), aligned 47 %, blocks-scene complete 0 %, empty 100 %. Healthy; fixed eval due at 1.3M (~03:00). Wrist cam stale.
+- 01:50 — student session restarted from 1.15M with a looser expert (deliberate, not a crash), 38 sps; caffeinate now a fixed 9 h hold.
+- 01:52 — 1.16M steps, 40 sps, running; too few episodes since restart to judge (n=7). Wrist cam stale.
+- ~02:10 — after loosening expert (1.19M, n=45): stacked 0.36/ep (was 0.14), aligned 75 %, premature 4 %, collapse 11 %; FIRST complete 1-block scene (1/10).
+- 02:22 — 1.23M, 37 sps; stacked 0.31/ep (n=111), aligned 62 %, 1-block complete 4 %, empty 95 %, collapse 7 %. Improving; eval at 1.3M. Wrist cam stale.
+- 02:52 — 1.30M, 39 sps; 1-block complete 16 % (n=235), stacked 0.32/ep, aligned 60 %, empty 95 %, 2+ blocks 0 %. 1.3M fixed eval starting. Wrist cam stale.
+- 03:22 — 1.3M FIXED EVAL (home start, 12/count): empty 75 %, 1-block complete 8 % (first from home), 2-3 blocks 0 %; premature stops high (58/42/67 % for 1/2/3 blocks). Training 1.36M: 1-block 42 %, 2-block 8 % (n=53). Wrist cam stale.
+- 03:52 — 1.43M, 40 sps; stacked 0.46/ep (n=95), 1-block 36 %, 2-block 5 %, premature 6 % in training (eval showed far more). Wrist cam stale.
+- 04:22 — 1.50M, 38 sps; 1-block 30 %, 2-block 2 %, premature 10 % (n=210). Student session added a 3 s hold before stop + extra weight on leave-home actions -> premature 16->6 %; now time-limited on 2-4 blocks. Fixed eval at 1.6M (~05:15). Wrist cam stale.
+- 04:52 — 1.57M, 40 sps; slight dip: stacked 0.35/ep, 1-block 21 %, 2-block 0 %, timeout 59 % (n=300 window). Watching; 1.6M eval imminent. Wrist cam stale.
+- 05:22 — 1.6M FIXED EVAL regressed: empty 58 %, blocks 0 %, stacked 0.04/ep (gets within 3-6 mm, never closes). Training-log gains came from near-block/in-hand starts. Sent student session: aux offset+graspable head (privileged, training-only), close at ~6 mm, more home starts, use leftover vast credits. Wrist cam stale.
+- 05:52 — precision changes in (aim head, 85 % home starts): 1.69M, 1-block 44-47 %, stacked 0.68/ep, 2+ blocks 0 %, collapse 10-12 %. Aim-head err 0.97->0.16. Fixed eval at 1.74M (~06:20). Wrist cam stale.
+- 06:22 — 1.76M, 29 sps (eval running alongside); 1-block 41 %, 2-block 2 %, stacked 0.62/ep (n=184). 1.74M fixed eval not written yet. Wrist cam stale.
+- 06:52 — 1.74M FIXED EVAL (aim head; best so far): empty 58 %, 1-block 17 %, 2-3 blocks complete 0 % but stacked 0.58 / 0.50 per ep (1.6M: 0.04); premature stops 42/17/58 %. Training 1.82M: 1-block 33 %, stacked 0.57. Wrist cam stale.
+- 07:22 — 1.90M, 40 sps; training numbers slipping (1-block 42->24 %, stacked 0.62->0.51, timeout 62 %). Student session holding: 2.0M fixed eval (~08:10), roll back to 1.74M ckpt if confirmed. Wrist cam stale.
+- 07:52 — training diverged 1.81-1.95M (losses up, complete 26->16 %); student session rolled back to 1.74M (saved as best_home_1p74M.pt) at half LR, 38 sps. Next fixed eval at 2.0M (~10:00). Wrist cam stale.
+- 08:22 — post-rollback 1.83M, 40 sps, stable (bc 0.066); stacked 0.66/ep, 1-block 38 %, 2-block 15 %, empty 100 % (n=111). Eval at 2.0M (~09:30). Wrist cam stale.
+- 08:52 — 1.90M, 45 sps; bc loss rising again (0.066->0.082), 1-block 31 %, 2-block 10 % — same shape as the earlier divergence ~100-150k steps after restart. Flagged to student session (buffer eviction / schedule suspect). Wrist cam stale.
+- 09:22 — 1.96M, 44 sps, plateau (1-block 24 %, 2-block 9 %, stacked 0.52). Head-to-head: 1.74M stays best. Awaiting user on vast top-up. Wrist cam not on USB bus (user plugged it, Mac doesn't see it).
+- 09:52 — restarted from 1.74M with frozen image encoders (2nd post-restart decline), 32 sps, too early to judge. Wrist cam still not on USB.
+- 10:22 — frozen-encoder run 1.83M, 43 sps; stacked 0.61/ep, 1-block 26 %, 2-block 4 % (n=110) — same range. 2.0M eval (pre-freeze run): stacked 0.44/ep (best), empty 33 %. Wrist cam still not on USB.
+- 13:19 — Mac frozen-encoder run 1.92M, flat (stacked 0.48, 1-block 28 %, 2-block 5 %). Vast: wrist-160px run nearly done, batch-64 ~1 h. Wrist stream not running (needs user's terminal for camera permission).
+- 13:52 — Mac 1.9-2.0M flat; vast batch-64 pending; curriculum proposed to user; overnight checks stopped (user awake).

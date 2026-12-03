@@ -1,22 +1,50 @@
-.venv/
-__pycache__/
-*.egg-info/
-*.so
-third_party/
-data/
-scripts/kinect_preview.png
-.DS_Store
-runs/
-reports/**/*.mp4
-config/camera_calibrated.yaml.bak
-.cache/
+# --- secrets: never commit ---
 .env
 *.env
+.env.*
+.gpu-ops
 
-# backups, logs, local settings
+# --- environments, builds, caches ---
+.venv/
+__pycache__/
+*.pyc
+*.egg-info/
+*.so
+*.dylib
+third_party/
+.cache/
+.pytest_cache/
+.ipynb_checkpoints/
+wandb/
+
+# --- training outputs, datasets, large media ---
+runs/
+data/
+*.mp4
+*.mov
+*.avi
+*.HEIC
+*.heic
+*.ckpt
+*.onnx
+*.engine
+*.mlpackage/
+*.mlmodel
+
+# --- local tool state ---
+.claude/*
+!.claude/launch.json
+.DS_Store
+MUJOCO_LOG.TXT
+
+# --- backups and scratch (kept on disk, out of git) ---
 *.bak
 *.bak_*
 *.bad_*
-MUJOCO_LOG.TXT
-.claude/settings.local.json
-.gpu-ops
+scripts/kinect_preview.png
+
+# --- photos with people or location metadata ---
+reports/IMG_*.jpg
+reports/known_good_block_spot.jpg
+reports/loc_test/plate_saturation.png
+reports/loc_test/real_overview.png

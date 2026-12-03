@@ -76,7 +76,7 @@ build:                              # stage 6: build until no pickable block is 
   max_tower: 6                      # gripper-down reach caps the tower at 6 (a full tower = done even with blocks left)
   home_tcp_m: [0.16, 0.10, 0.07]    # env.HOME_TCP: left of / behind the tower as seen from the Kinect
   home_tol_m: 0.025                 # TCP within this of home (xy and z) ...
-  done_hold_steps: 15               # ... jaws open, nothing held, for 1.5 s = the done state (episode ends)
+  done_hold_steps: 30               # ... jaws open, nothing held, for 3 s = the done state (episode ends). Was 15: a hesitating student at its home start ended episodes as premature stops (2026-12-03)
   done_reward: 10.0                 # done with no pickable block left and the tower standing
   premature_done_penalty: 5.0       # done while a pickable block remains
   steps_per_block: 250              # episode budget: steps_per_block * (pickable + 1)

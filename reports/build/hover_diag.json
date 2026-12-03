@@ -1,0 +1,2266 @@
+{
+ "summary": {
+  "hover_samples": 123,
+  "episodes_with_hover": 13,
+  "episodes": 24,
+  "grip_out_median": 1.0,
+  "grip_out_p10_p90": [
+   1.0,
+   1.0
+  ],
+  "grip_out_within_0.3_of_threshold": 0.016260162601626018,
+  "expert_says_close": 0.032520325203252036,
+  "expert_phase_counts": {
+   "retreat": 5,
+   "approach": 114,
+   "close": 4
+  },
+  "xy_err_mm_median": 6.7065084550878105,
+  "dz_mm_median": 32.17562988642838,
+  "aim_err_mm_median": 25.05537223815918,
+  "yaw_err_deg_median_abs": 4.392241954803467,
+  "grasp_if_closed_now": 0.06504065040650407,
+  "grasp_if_closed_now_when_expert_says_open": 0.03361344537815126,
+  "kinect_visibility_mean": 0.8081300813008131,
+  "kinect_fully_occluded": 0.0
+ },
+ "episodes": [
+  {
+   "count": 1,
+   "hover_samples": 8,
+   "stacked": 0,
+   "steps": 500
+  },
+  {
+   "count": 1,
+   "hover_samples": 0,
+   "stacked": 0,
+   "steps": 4
+  },
+  {
+   "count": 1,
+   "hover_samples": 1,
+   "stacked": 1,
+   "steps": 381
+  },
+  {
+   "count": 1,
+   "hover_samples": 1,
+   "stacked": 1,
+   "steps": 165
+  },
+  {
+   "count": 1,
+   "hover_samples": 2,
+   "stacked": 0,
+   "steps": 500
+  },
+  {
+   "count": 1,
+   "hover_samples": 0,
+   "stacked": 0,
+   "steps": 500
+  },
+  {
+   "count": 1,
+   "hover_samples": 10,
+   "stacked": 0,
+   "steps": 422
+  },
+  {
+   "count": 1,
+   "hover_samples": 8,
+   "stacked": 1,
+   "steps": 266
+  },
+  {
+   "count": 1,
+   "hover_samples": 4,
+   "stacked": 1,
+   "steps": 217
+  },
+  {
+   "count": 1,
+   "hover_samples": 9,
+   "stacked": 1,
+   "steps": 321
+  },
+  {
+   "count": 1,
+   "hover_samples": 1,
+   "stacked": 1,
+   "steps": 500
+  },
+  {
+   "count": 1,
+   "hover_samples": 0,
+   "stacked": 0,
+   "steps": 177
+  },
+  {
+   "count": 2,
+   "hover_samples": 0,
+   "stacked": 0,
+   "steps": 500
+  },
+  {
+   "count": 2,
+   "hover_samples": 1,
+   "stacked": 1,
+   "steps": 500
+  },
+  {
+   "count": 2,
+   "hover_samples": 0,
+   "stacked": 0,
+   "steps": 500
+  },
+  {
+   "count": 2,
+   "hover_samples": 72,
+   "stacked": 0,
+   "steps": 500
+  },
+  {
+   "count": 2,
+   "hover_samples": 0,
+   "stacked": 0,
+   "steps": 34
+  },
+  {
+   "count": 2,
+   "hover_samples": 1,
+   "stacked": 1,
+   "steps": 197
+  },
+  {
+   "count": 2,
+   "hover_samples": 0,
+   "stacked": 0,
+   "steps": 34
+  },
+  {
+   "count": 2,
+   "hover_samples": 0,
+   "stacked": 0,
+   "steps": 500
+  },
+  {
+   "count": 2,
+   "hover_samples": 0,
+   "stacked": 0,
+   "steps": 500
+  },
+  {
+   "count": 2,
+   "hover_samples": 0,
+   "stacked": 0,
+   "steps": 500
+  },
+  {
+   "count": 2,
+   "hover_samples": 0,
+   "stacked": 0,
+   "steps": 500
+  },
+  {
+   "count": 2,
+   "hover_samples": 5,
+   "stacked": 1,
+   "steps": 168
+  }
+ ],
+ "samples": [
+  {
+   "count": 1,
+   "grip_out": 1.0,
+   "exp_grip": 1.0,
+   "exp_phase": "approach",
+   "xy_err_mm": 12.305840714846935,
+   "lab_off_mm": [
+    13.100000381469727,
+    1.0,
+    -26.0
+   ],
+   "aim_err_mm": 17.978897094726562,
+   "yaw_err_deg": 21.786779403686523,
+   "dz_mm": 26.38872478885507,
+   "grasp_cf": 0.0,
+   "kinect_vis": 0.6
+  },
+  {
+   "count": 1,
+   "grip_out": 1.0,
+   "exp_grip": 1.0,
+   "exp_phase": "approach",
+   "xy_err_mm": 7.768517538881004,
+   "lab_off_mm": [
+    7.900000095367432,
+    -1.5,
+    -28.899999618530273
+   ],
+   "aim_err_mm": 13.65036392211914,
+   "yaw_err_deg": 21.54316520690918,
+   "dz_mm": 29.006836096840036,
+   "grasp_cf": 0.0,
+   "kinect_vis": 0.6
+  },
+  {
+   "count": 1,
+   "grip_out": 1.0,
+   "exp_grip": 1.0,
+   "exp_phase": "approach",
+   "xy_err_mm": 8.780443510829526,
+   "lab_off_mm": [
+    4.599999904632568,
+    -7.400000095367432,
+    -31.600000381469727
+   ],
+   "aim_err_mm": 27.76264762878418,
+   "yaw_err_deg": 14.012324333190918,
+   "dz_mm": 31.59506055364833,
+   "grasp_cf": 0.0,
+   "kinect_vis": 0.6
+  },
+  {
+   "count": 1,
+   "grip_out": 1.0,
+   "exp_grip": 1.0,
+   "exp_phase": "approach",
+   "xy_err_mm": 10.56899889383342,
+   "lab_off_mm": [
+    4.0,
+    -9.5,
+    -32.5
+   ],
+   "aim_err_mm": 30.104679107666016,
+   "yaw_err_deg": 9.824848175048828,
+   "dz_mm": 32.381471380988124,
+   "grasp_cf": 0.0,
+   "kinect_vis": 0.6
+  },
+  {
+   "count": 1,
+   "grip_out": 1.0,
+   "exp_grip": 1.0,
+   "exp_phase": "approach",
+   "xy_err_mm": 7.714298843379862,
+   "lab_off_mm": [
+    8.0,
+    -2.700000047683716,
+    -27.299999237060547
+   ],
+   "aim_err_mm": 13.511273384094238,
+   "yaw_err_deg": 6.536271095275879,
+   "dz_mm": 27.524688387855615,
+   "grasp_cf": 0.0,
+   "kinect_vis": 0.6
+  },
+  {
+   "count": 1,
+   "grip_out": 1.0,
+   "exp_grip": 1.0,
+   "exp_phase": "approach",
+   "xy_err_mm": 7.630556008549313,
+   "lab_off_mm": [
+    4.300000190734863,
+    -6.199999809265137,
+    -30.399999618530273
+   ],
+   "aim_err_mm": 7.558658123016357,
+   "yaw_err_deg": 7.661404132843018,
+   "dz_mm": 30.35517037979962,
+   "grasp_cf": 0.0,
+   "kinect_vis": 0.6
+  },
+  {
+   "count": 1,
+   "grip_out": 1.0,
+   "exp_grip": 1.0,
+   "exp_phase": "approach",
+   "xy_err_mm": 7.141672073252642,
+   "lab_off_mm": [
+    2.9000000953674316,
+    -6.5,
+    -28.100000381469727
+   ],
+   "aim_err_mm": 11.617202758789062,
+   "yaw_err_deg": 6.306156635284424,
+   "dz_mm": 28.107725889024216,
+   "grasp_cf": 0.0,
+   "kinect_vis": 0.6
+  },
+  {
+   "count": 1,
+   "grip_out": 1.0,
+   "exp_grip": 1.0,
+   "exp_phase": "approach",
+   "xy_err_mm": 7.27806943003701,
+   "lab_off_mm": [
+    6.599999904632568,
+    -3.5,
+    -15.699999809265137
+   ],
+   "aim_err_mm": 7.693873405456543,
+   "yaw_err_deg": 5.384920120239258,
+   "dz_mm": 15.736024415790666,
+   "grasp_cf": 0.0,
+   "kinect_vis": 0.6
+  },
+  {
+   "count": 1,
+   "grip_out": 1.0,
+   "exp_grip": 1.0,
+   "exp_phase": "retreat",
+   "xy_err_mm": 7.322598591256258,
+   "lab_off_mm": [
+    5.0,
+    5.099999904632568,
+    -42.79999923706055
+   ],
+   "aim_err_mm": 16.822404861450195,
+   "yaw_err_deg": 0.36821287870407104,
+   "dz_mm": 42.80376745694275,
+   "grasp_cf": 0.0,
+   "kinect_vis": 1.0
+  },
+  {
+   "count": 1,
+   "grip_out": 1.0,
+   "exp_grip": 1.0,
+   "exp_phase": "retreat",
+   "xy_err_mm": 7.8952634795283485,
+   "lab_off_mm": [
+    7.699999809265137,
+    -5.300000190734863,
+    -52.0
+   ],
+   "aim_err_mm": 11.59326457977295,
+   "yaw_err_deg": 0.8880578279495239,
+   "dz_mm": 52.189539868398704,
+   "grasp_cf": 0.0,
+   "kinect_vis": 1.0
+  },
+  {
+   "count": 1,
+   "grip_out": 1.0,
+   "exp_grip": 1.0,
+   "exp_phase": "approach",
+   "xy_err_mm": 10.604545823965186,
+   "lab_off_mm": [
+    9.800000190734863,
+    -4.300000190734863,
+    -16.799999237060547
+   ],
+   "aim_err_mm": 11.304437637329102,
+   "yaw_err_deg": 3.702157497406006,
+   "dz_mm": 16.918248813087175,
+   "grasp_cf": 0.0,
+   "kinect_vis": 0.8
+  },
+  {
+   "count": 1,
+   "grip_out": 1.0,
+   "exp_grip": 1.0,
+   "exp_phase": "approach",
+   "xy_err_mm": 13.053487565981861,
+   "lab_off_mm": [
+    8.300000190734863,
+    -10.100000381469727,
+    -18.799999237060547
+   ],
+   "aim_err_mm": 12.391822814941406,
+   "yaw_err_deg": 1.8831290006637573,
+   "dz_mm": 18.825542103677115,
+   "grasp_cf": 0.0,
+   "kinect_vis": 0.6
+  },
+  {
+   "count": 1,
+   "grip_out": 1.0,
+   "exp_grip": 1.0,
+   "exp_phase": "approach",
+   "xy_err_mm": 13.861190411806414,
+   "lab_off_mm": [
+    -8.600000381469727,
+    10.5,
+    -14.699999809265137
+   ],
+   "aim_err_mm": 11.507641792297363,
+   "yaw_err_deg": -3.889216184616089,
+   "dz_mm": 14.475005539688855,
+   "grasp_cf": 0.0,
+   "kinect_vis": 0.6
+  },
+  {
+   "count": 1,
+   "grip_out": 1.0,
+   "exp_grip": 1.0,
+   "exp_phase": "approach",
+   "xy_err_mm": 14.052575469537942,
+   "lab_off_mm": [
+    -8.899999618530273,
+    10.600000381469727,
+    -15.0
+   ],
+   "aim_err_mm": 16.243555068969727,
+   "yaw_err_deg": -2.6772701740264893,
+   "dz_mm": 14.764297237706614,
+   "grasp_cf": 0.0,
+   "kinect_vis": 0.4
+  },
+  {
+   "count": 1,
+   "grip_out": 1.0,
+   "exp_grip": 1.0,
+   "exp_phase": "approach",
+   "xy_err_mm": 14.096676287056576,
+   "lab_off_mm": [
+    -9.100000381469727,
+    11.100000381469727,
+    -14.899999618530273
+   ],
+   "aim_err_mm": 12.421135902404785,
+   "yaw_err_deg": -2.7086963653564453,
+   "dz_mm": 15.17125508733178,
+   "grasp_cf": 0.0,
+   "kinect_vis": 0.4
+  },
+  {
+   "count": 1,
+   "grip_out": 1.0,
+   "exp_grip": 1.0,
+   "exp_phase": "approach",
+   "xy_err_mm": 14.37779715151244,
+   "lab_off_mm": [
+    -9.199999809265137,
+    11.699999809265137,
+    -15.100000381469727
+   ],
+   "aim_err_mm": 12.783548355102539,
+   "yaw_err_deg": -2.966850996017456,
+   "dz_mm": 15.526553743597782,
+   "grasp_cf": 0.0,
+   "kinect_vis": 0.6
+  },
+  {
+   "count": 1,
+   "grip_out": 1.0,
+   "exp_grip": 1.0,
+   "exp_phase": "approach",
+   "xy_err_mm": 14.254760513431718,
+   "lab_off_mm": [
+    -8.399999618530273,
+    11.5,
+    -14.399999618530273
+   ],
+   "aim_err_mm": 16.109844207763672,
+   "yaw_err_deg": -3.646610975265503,
+   "dz_mm": 14.340343365408168,
+   "grasp_cf": 0.0,
+   "kinect_vis": 0.6
+  },
+  {
+   "count": 1,
+   "grip_out": 1.0,
+   "exp_grip": 1.0,
+   "exp_phase": "approach",
+   "xy_err_mm": 13.96489933474087,
+   "lab_off_mm": [
+    -7.400000095367432,
+    11.5,
+    -14.5
+   ],
+   "aim_err_mm": 21.319683074951172,
+   "yaw_err_deg": -3.9917540550231934,
+   "dz_mm": 14.206654591841199,
+   "grasp_cf": 0.0,
+   "kinect_vis": 0.6
+  },
+  {
+   "count": 1,
+   "grip_out": 1.0,
+   "exp_grip": 1.0,
+   "exp_phase": "approach",
+   "xy_err_mm": 13.953469522283655,
+   "lab_off_mm": [
+    -6.5,
+    12.100000381469727,
+    -14.399999618530273
+   ],
+   "aim_err_mm": 19.73682403564453,
+   "yaw_err_deg": -4.075296401977539,
+   "dz_mm": 14.14274373299692,
+   "grasp_cf": 0.0,
+   "kinect_vis": 0.6
+  },
+  {
+   "count": 1,
+   "grip_out": 1.0,
+   "exp_grip": 1.0,
+   "exp_phase": "approach",
+   "xy_err_mm": 14.21636082679498,
+   "lab_off_mm": [
+    -5.900000095367432,
+    12.800000190734863,
+    -14.399999618530273
+   ],
+   "aim_err_mm": 21.389455795288086,
+   "yaw_err_deg": -4.297893524169922,
+   "dz_mm": 14.272784906247049,
+   "grasp_cf": 0.0,
+   "kinect_vis": 0.6
+  },
+  {
+   "count": 1,
+   "grip_out": 1.0,
+   "exp_grip": 1.0,
+   "exp_phase": "approach",
+   "xy_err_mm": 14.536100844669415,
+   "lab_off_mm": [
+    -5.099999904632568,
+    13.5,
+    -14.0
+   ],
+   "aim_err_mm": 25.346677780151367,
+   "yaw_err_deg": -4.121282577514648,
+   "dz_mm": 13.851245915900776,
+   "grasp_cf": 0.0,
+   "kinect_vis": 0.6
+  },
+  {
+   "count": 1,
+   "grip_out": 1.0,
+   "exp_grip": 1.0,
+   "exp_phase": "approach",
+   "xy_err_mm": 14.063692539568626,
+   "lab_off_mm": [
+    -2.200000047683716,
+    13.399999618530273,
+    -12.300000190734863
+   ],
+   "aim_err_mm": 23.37279510498047,
+   "yaw_err_deg": -4.726381778717041,
+   "dz_mm": 11.808546313557672,
+   "grasp_cf": 0.0,
+   "kinect_vis": 0.6
+  },
+  {
+   "count": 1,
+   "grip_out": 1.0,
+   "exp_grip": 1.0,
+   "exp_phase": "approach",
+   "xy_err_mm": 9.88905721421982,
+   "lab_off_mm": [
+    11.600000381469727,
+    1.5,
+    -35.70000076293945
+   ],
+   "aim_err_mm": 19.394033432006836,
+   "yaw_err_deg": -47.29158020019531,
+   "dz_mm": 36.24017644851423,
+   "grasp_cf": 0.0,
+   "kinect_vis": 0.4
+  },
+  {
+   "count": 1,
+   "grip_out": 1.0,
+   "exp_grip": 1.0,
+   "exp_phase": "approach",
+   "xy_err_mm": 10.778639616200083,
+   "lab_off_mm": [
+    11.899999618530273,
+    1.399999976158142,
+    -33.20000076293945
+   ],
+   "aim_err_mm": 26.150936126708984,
+   "yaw_err_deg": -60.2927131652832,
+   "dz_mm": 33.64579185666771,
+   "grasp_cf": 0.0,
+   "kinect_vis": 0.2
+  },
+  {
+   "count": 1,
+   "grip_out": 1.0,
+   "exp_grip": 1.0,
+   "exp_phase": "approach",
+   "xy_err_mm": 9.61122398052023,
+   "lab_off_mm": [
+    10.600000381469727,
+    -0.6000000238418579,
+    -29.700000762939453
+   ],
+   "aim_err_mm": 25.05537223815918,
+   "yaw_err_deg": -72.12879180908203,
+   "dz_mm": 30.032208786652582,
+   "grasp_cf": 0.0,
+   "kinect_vis": 0.2
+  },
+  {
+   "count": 1,
+   "grip_out": 1.0,
+   "exp_grip": 1.0,
+   "exp_phase": "approach",
+   "xy_err_mm": 3.7151081555053667,
+   "lab_off_mm": [
+    3.9000000953674316,
+    -4.300000190734863,
+    -28.700000762939453
+   ],
+   "aim_err_mm": 10.149190902709961,
+   "yaw_err_deg": -81.45648956298828,
+   "dz_mm": 29.084183263340634,
+   "grasp_cf": 0.0,
+   "kinect_vis": 0.2
+  },
+  {
+   "count": 1,
+   "grip_out": 1.0,
+   "exp_grip": 1.0,
+   "exp_phase": "approach",
+   "xy_err_mm": 4.322609579941749,
+   "lab_off_mm": [
+    -2.0,
+    1.2000000476837158,
+    -31.600000381469727
+   ],
+   "aim_err_mm": 1.726237177848816,
+   "yaw_err_deg": 88.43487548828125,
+   "dz_mm": 31.421889485276655,
+   "grasp_cf": 0.0,
+   "kinect_vis": 0.4
+  },
+  {
+   "count": 1,
+   "grip_out": 1.0,
+   "exp_grip": 1.0,
+   "exp_phase": "approach",
+   "xy_err_mm": 8.803340994286689,
+   "lab_off_mm": [
+    2.799999952316284,
+    5.5,
+    -31.899999618530273
+   ],
+   "aim_err_mm": 17.219282150268555,
+   "yaw_err_deg": 74.68234252929688,
+   "dz_mm": 31.23915119739318,
+   "grasp_cf": 0.0,
+   "kinect_vis": 0.2
+  },
+  {
+   "count": 1,
+   "grip_out": 1.0,
+   "exp_grip": 1.0,
+   "exp_phase": "approach",
+   "xy_err_mm": 10.547178770279011,
+   "lab_off_mm": [
+    5.300000190734863,
+    5.699999809265137,
+    -33.400001525878906
+   ],
+   "aim_err_mm": 25.283729553222656,
+   "yaw_err_deg": 62.23373031616211,
+   "dz_mm": 32.64804312897455,
+   "grasp_cf": 0.0,
+   "kinect_vis": 0.4
+  },
+  {
+   "count": 1,
+   "grip_out": 1.0,
+   "exp_grip": 1.0,
+   "exp_phase": "retreat",
+   "xy_err_mm": 10.906670375978482,
+   "lab_off_mm": [
+    -0.30000001192092896,
+    -5.5,
+    -62.70000076293945
+   ],
+   "aim_err_mm": 31.386215209960938,
+   "yaw_err_deg": -3.0456743240356445,
+   "dz_mm": 62.02858353150105,
+   "grasp_cf": 0.0,
+   "kinect_vis": 1.0
+  },
+  {
+   "count": 1,
+   "grip_out": 1.0,
+   "exp_grip": 1.0,
+   "exp_phase": "approach",
+   "xy_err_mm": 8.081946495866266,
+   "lab_off_mm": [
+    8.300000190734863,
+    -1.5,
+    -40.29999923706055
+   ],
+   "aim_err_mm": 4.3188395500183105,
+   "yaw_err_deg": 5.889439105987549,
+   "dz_mm": 40.36042073706321,
+   "grasp_cf": 0.0,
+   "kinect_vis": 0.6
+  },
+  {
+   "count": 1,
+   "grip_out": 1.0,
+   "exp_grip": 1.0,
+   "exp_phase": "approach",
+   "xy_err_mm": 8.406658226521884,
+   "lab_off_mm": [
+    8.5,
+    -1.600000023841858,
+    -30.899999618530273
+   ],
+   "aim_err_mm": 9.400482177734375,
+   "yaw_err_deg": -0.8639829754829407,
+   "dz_mm": 30.924983943014546,
+   "grasp_cf": 0.0,
+   "kinect_vis": 0.6
+  },
+  {
+   "count": 1,
+   "grip_out": 1.0,
+   "exp_grip": 1.0,
+   "exp_phase": "approach",
+   "xy_err_mm": 9.141938414887107,
+   "lab_off_mm": [
+    9.5,
+    -1.2999999523162842,
+    -20.299999237060547
+   ],
+   "aim_err_mm": 9.725448608398438,
+   "yaw_err_deg": -4.073892593383789,
+   "dz_mm": 20.531272174450237,
+   "grasp_cf": 0.0,
+   "kinect_vis": 0.6
+  },
+  {
+   "count": 1,
+   "grip_out": 1.0,
+   "exp_grip": 1.0,
+   "exp_phase": "approach",
+   "xy_err_mm": 7.904161743944351,
+   "lab_off_mm": [
+    7.199999809265137,
+    -3.700000047683716,
+    -21.100000381469727
+   ],
+   "aim_err_mm": 6.843180179595947,
+   "yaw_err_deg": -5.962993621826172,
+   "dz_mm": 21.124868584098873,
+   "grasp_cf": 0.0,
+   "kinect_vis": 0.6
+  },
+  {
+   "count": 1,
+   "grip_out": 1.0,
+   "exp_grip": 1.0,
+   "exp_phase": "approach",
+   "xy_err_mm": 6.132181862015518,
+   "lab_off_mm": [
+    5.0,
+    1.2999999523162842,
+    -17.200000762939453
+   ],
+   "aim_err_mm": 17.531198501586914,
+   "yaw_err_deg": 1.9180198907852173,
+   "dz_mm": 16.90091718000507,
+   "grasp_cf": 0.0,
+   "kinect_vis": 0.8
+  },
+  {
+   "count": 1,
+   "grip_out": 1.0,
+   "exp_grip": 1.0,
+   "exp_phase": "approach",
+   "xy_err_mm": 8.124457079974132,
+   "lab_off_mm": [
+    3.5,
+    -6.599999904632568,
+    -8.699999809265137
+   ],
+   "aim_err_mm": 15.570124626159668,
+   "yaw_err_deg": 0.7722623348236084,
+   "dz_mm": 8.053406202038538,
+   "grasp_cf": 1.0,
+   "kinect_vis": 0.6
+  },
+  {
+   "count": 1,
+   "grip_out": 0.6164059638977051,
+   "exp_grip": -1.0,
+   "exp_phase": "close",
+   "xy_err_mm": 11.197785647504274,
+   "lab_off_mm": [
+    6.300000190734863,
+    -8.800000190734863,
+    -5.800000190734863
+   ],
+   "aim_err_mm": 13.0299654006958,
+   "yaw_err_deg": 2.0366365909576416,
+   "dz_mm": 5.12526361231534,
+   "grasp_cf": 1.0,
+   "kinect_vis": 0.6
+  },
+  {
+   "count": 1,
+   "grip_out": 1.0,
+   "exp_grip": 1.0,
+   "exp_phase": "approach",
+   "xy_err_mm": 12.011150137881755,
+   "lab_off_mm": [
+    11.100000381469727,
+    -3.4000000953674316,
+    -11.199999809265137
+   ],
+   "aim_err_mm": 11.294886589050293,
+   "yaw_err_deg": 0.9913969039916992,
+   "dz_mm": 10.693359036035021,
+   "grasp_cf": 1.0,
+   "kinect_vis": 0.4
+  },
+  {
+   "count": 1,
+   "grip_out": 1.0,
+   "exp_grip": 1.0,
+   "exp_phase": "approach",
+   "xy_err_mm": 4.336055089637696,
+   "lab_off_mm": [
+    0.5,
+    4.699999809265137,
+    -8.899999618530273
+   ],
+   "aim_err_mm": 12.661785125732422,
+   "yaw_err_deg": -0.40711095929145813,
+   "dz_mm": 9.107308844271127,
+   "grasp_cf": 1.0,
+   "kinect_vis": 0.8
+  },
+  {
+   "count": 1,
+   "grip_out": 0.9160670042037964,
+   "exp_grip": -1.0,
+   "exp_phase": "close",
+   "xy_err_mm": 1.4832651721052867,
+   "lab_off_mm": [
+    0.5,
+    -0.699999988079071,
+    -6.699999809265137
+   ],
+   "aim_err_mm": 1.6565485000610352,
+   "yaw_err_deg": -1.4692068099975586,
+   "dz_mm": 6.579899636333765,
+   "grasp_cf": 1.0,
+   "kinect_vis": 0.4
+  },
+  {
+   "count": 1,
+   "grip_out": -0.25150492787361145,
+   "exp_grip": -1.0,
+   "exp_phase": "close",
+   "xy_err_mm": 4.8141932542805,
+   "lab_off_mm": [
+    1.100000023841858,
+    -4.300000190734863,
+    -5.199999809265137
+   ],
+   "aim_err_mm": 5.711724758148193,
+   "yaw_err_deg": -1.6940466165542603,
+   "dz_mm": 4.787886534061163,
+   "grasp_cf": 1.0,
+   "kinect_vis": 0.4
+  },
+  {
+   "count": 1,
+   "grip_out": 1.0,
+   "exp_grip": 1.0,
+   "exp_phase": "approach",
+   "xy_err_mm": 8.698873450115801,
+   "lab_off_mm": [
+    7.0,
+    -2.799999952316284,
+    -26.299999237060547
+   ],
+   "aim_err_mm": 20.09828758239746,
+   "yaw_err_deg": 0.28811800479888916,
+   "dz_mm": 25.920437881221027,
+   "grasp_cf": 0.0,
+   "kinect_vis": 0.8
+  },
+  {
+   "count": 1,
+   "grip_out": 1.0,
+   "exp_grip": 1.0,
+   "exp_phase": "approach",
+   "xy_err_mm": 10.023901483378232,
+   "lab_off_mm": [
+    2.4000000953674316,
+    -7.900000095367432,
+    -29.0
+   ],
+   "aim_err_mm": 9.316566467285156,
+   "yaw_err_deg": 0.9997177720069885,
+   "dz_mm": 28.437204804077563,
+   "grasp_cf": 0.0,
+   "kinect_vis": 0.8
+  },
+  {
+   "count": 1,
+   "grip_out": 1.0,
+   "exp_grip": 1.0,
+   "exp_phase": "retreat",
+   "xy_err_mm": 8.66285215836897,
+   "lab_off_mm": [
+    9.0,
+    -4.699999809265137,
+    -49.599998474121094
+   ],
+   "aim_err_mm": 28.00768280029297,
+   "yaw_err_deg": 6.678040504455566,
+   "dz_mm": 49.89856802686018,
+   "grasp_cf": 0.0,
+   "kinect_vis": 0.6
+  },
+  {
+   "count": 2,
+   "grip_out": 1.0,
+   "exp_grip": 1.0,
+   "exp_phase": "approach",
+   "xy_err_mm": 14.955518965166165,
+   "lab_off_mm": [
+    4.599999904632568,
+    14.300000190734863,
+    -37.0
+   ],
+   "aim_err_mm": 18.347610473632812,
+   "yaw_err_deg": 1.352961540222168,
+   "dz_mm": 37.01226362285115,
+   "grasp_cf": 0.0,
+   "kinect_vis": 0.4
+  },
+  {
+   "count": 2,
+   "grip_out": 1.0,
+   "exp_grip": 1.0,
+   "exp_phase": "approach",
+   "xy_err_mm": 4.834398238071117,
+   "lab_off_mm": [
+    3.700000047683716,
+    3.0999999046325684,
+    -19.5
+   ],
+   "aim_err_mm": 14.326925277709961,
+   "yaw_err_deg": 1.8345712423324585,
+   "dz_mm": 19.513886130603588,
+   "grasp_cf": 0.0,
+   "kinect_vis": 0.8
+  },
+  {
+   "count": 2,
+   "grip_out": 1.0,
+   "exp_grip": 1.0,
+   "exp_phase": "approach",
+   "xy_err_mm": 5.107756686144793,
+   "lab_off_mm": [
+    5.400000095367432,
+    -0.10000000149011612,
+    -22.100000381469727
+   ],
+   "aim_err_mm": 21.733369827270508,
+   "yaw_err_deg": 3.635111093521118,
+   "dz_mm": 22.217624431798622,
+   "grasp_cf": 0.0,
+   "kinect_vis": 0.8
+  },
+  {
+   "count": 2,
+   "grip_out": 1.0,
+   "exp_grip": 1.0,
+   "exp_phase": "approach",
+   "xy_err_mm": 4.766358050908741,
+   "lab_off_mm": [
+    4.0,
+    2.4000000953674316,
+    -24.799999237060547
+   ],
+   "aim_err_mm": 18.8268985748291,
+   "yaw_err_deg": 3.0266273021698,
+   "dz_mm": 24.821537333315,
+   "grasp_cf": 0.0,
+   "kinect_vis": 1.0
+  },
+  {
+   "count": 2,
+   "grip_out": 1.0,
+   "exp_grip": 1.0,
+   "exp_phase": "approach",
+   "xy_err_mm": 6.454967252250938,
+   "lab_off_mm": [
+    1.0,
+    5.199999809265137,
+    -37.900001525878906
+   ],
+   "aim_err_mm": 23.907432556152344,
+   "yaw_err_deg": 4.058244228363037,
+   "dz_mm": 37.70149128087307,
+   "grasp_cf": 0.0,
+   "kinect_vis": 1.0
+  },
+  {
+   "count": 2,
+   "grip_out": 1.0,
+   "exp_grip": 1.0,
+   "exp_phase": "approach",
+   "xy_err_mm": 4.978434426669197,
+   "lab_off_mm": [
+    4.400000095367432,
+    1.7999999523162842,
+    -42.900001525878906
+   ],
+   "aim_err_mm": 24.53305435180664,
+   "yaw_err_deg": 3.760680913925171,
+   "dz_mm": 42.88979187923615,
+   "grasp_cf": 0.0,
+   "kinect_vis": 1.0
+  },
+  {
+   "count": 2,
+   "grip_out": 1.0,
+   "exp_grip": 1.0,
+   "exp_phase": "approach",
+   "xy_err_mm": 4.94018154861941,
+   "lab_off_mm": [
+    4.0,
+    2.4000000953674316,
+    -39.0
+   ],
+   "aim_err_mm": 30.19443702697754,
+   "yaw_err_deg": 4.6650710105896,
+   "dz_mm": 38.957266904358086,
+   "grasp_cf": 0.0,
+   "kinect_vis": 1.0
+  },
+  {
+   "count": 2,
+   "grip_out": 1.0,
+   "exp_grip": 1.0,
+   "exp_phase": "approach",
+   "xy_err_mm": 5.517972877742659,
+   "lab_off_mm": [
+    3.0999999046325684,
+    4.0,
+    -34.599998474121094
+   ],
+   "aim_err_mm": 30.026288986206055,
+   "yaw_err_deg": 3.934807300567627,
+   "dz_mm": 34.572742251562445,
+   "grasp_cf": 0.0,
+   "kinect_vis": 1.0
+  },
+  {
+   "count": 2,
+   "grip_out": 1.0,
+   "exp_grip": 1.0,
+   "exp_phase": "approach",
+   "xy_err_mm": 5.220201100947763,
+   "lab_off_mm": [
+    3.4000000953674316,
+    3.5,
+    -34.900001525878906
+   ],
+   "aim_err_mm": 25.519216537475586,
+   "yaw_err_deg": 4.572986602783203,
+   "dz_mm": 34.835468653390706,
+   "grasp_cf": 0.0,
+   "kinect_vis": 1.0
+  },
+  {
+   "count": 2,
+   "grip_out": 1.0,
+   "exp_grip": 1.0,
+   "exp_phase": "approach",
+   "xy_err_mm": 5.851523808956357,
+   "lab_off_mm": [
+    2.700000047683716,
+    4.599999904632568,
+    -36.20000076293945
+   ],
+   "aim_err_mm": 25.50419807434082,
+   "yaw_err_deg": 6.051795482635498,
+   "dz_mm": 36.12351183626577,
+   "grasp_cf": 0.0,
+   "kinect_vis": 1.0
+  },
+  {
+   "count": 2,
+   "grip_out": 1.0,
+   "exp_grip": 1.0,
+   "exp_phase": "approach",
+   "xy_err_mm": 5.726402293273963,
+   "lab_off_mm": [
+    3.0,
+    4.199999809265137,
+    -38.29999923706055
+   ],
+   "aim_err_mm": 30.044862747192383,
+   "yaw_err_deg": 4.392241954803467,
+   "dz_mm": 38.17771788871813,
+   "grasp_cf": 0.0,
+   "kinect_vis": 1.0
+  },
+  {
+   "count": 2,
+   "grip_out": 1.0,
+   "exp_grip": 1.0,
+   "exp_phase": "approach",
+   "xy_err_mm": 4.566885453767482,
+   "lab_off_mm": [
+    4.099999904632568,
+    1.7999999523162842,
+    -40.70000076293945
+   ],
+   "aim_err_mm": 27.863374710083008,
+   "yaw_err_deg": 6.154714107513428,
+   "dz_mm": 40.66680441308644,
+   "grasp_cf": 0.0,
+   "kinect_vis": 1.0
+  },
+  {
+   "count": 2,
+   "grip_out": 1.0,
+   "exp_grip": 1.0,
+   "exp_phase": "approach",
+   "xy_err_mm": 5.929983460120405,
+   "lab_off_mm": [
+    2.4000000953674316,
+    4.699999809265137,
+    -39.0
+   ],
+   "aim_err_mm": 24.445581436157227,
+   "yaw_err_deg": 4.614723205566406,
+   "dz_mm": 38.85354542798913,
+   "grasp_cf": 0.0,
+   "kinect_vis": 1.0
+  },
+  {
+   "count": 2,
+   "grip_out": 1.0,
+   "exp_grip": 1.0,
+   "exp_phase": "approach",
+   "xy_err_mm": 5.419409338458612,
+   "lab_off_mm": [
+    3.0999999046325684,
+    3.700000047683716,
+    -40.29999923706055
+   ],
+   "aim_err_mm": 27.12835693359375,
+   "yaw_err_deg": 5.535170555114746,
+   "dz_mm": 40.17953399961475,
+   "grasp_cf": 0.0,
+   "kinect_vis": 1.0
+  },
+  {
+   "count": 2,
+   "grip_out": 1.0,
+   "exp_grip": 1.0,
+   "exp_phase": "approach",
+   "xy_err_mm": 5.330067875620766,
+   "lab_off_mm": [
+    3.0,
+    3.799999952316284,
+    -39.29999923706055
+   ],
+   "aim_err_mm": 32.04389953613281,
+   "yaw_err_deg": 5.3111252784729,
+   "dz_mm": 39.253392074055114,
+   "grasp_cf": 0.0,
+   "kinect_vis": 1.0
+  },
+  {
+   "count": 2,
+   "grip_out": 1.0,
+   "exp_grip": 1.0,
+   "exp_phase": "approach",
+   "xy_err_mm": 4.692267890716291,
+   "lab_off_mm": [
+    5.300000190734863,
+    -0.10000000149011612,
+    -37.20000076293945
+   ],
+   "aim_err_mm": 24.090362548828125,
+   "yaw_err_deg": 5.463432312011719,
+   "dz_mm": 37.2596389137421,
+   "grasp_cf": 0.0,
+   "kinect_vis": 1.0
+  },
+  {
+   "count": 2,
+   "grip_out": 1.0,
+   "exp_grip": 1.0,
+   "exp_phase": "approach",
+   "xy_err_mm": 5.413462234956853,
+   "lab_off_mm": [
+    1.0,
+    5.0,
+    -30.5
+   ],
+   "aim_err_mm": 31.45096206665039,
+   "yaw_err_deg": 5.760798454284668,
+   "dz_mm": 30.461252222830318,
+   "grasp_cf": 0.0,
+   "kinect_vis": 1.0
+  },
+  {
+   "count": 2,
+   "grip_out": 1.0,
+   "exp_grip": 1.0,
+   "exp_phase": "approach",
+   "xy_err_mm": 10.57236220308031,
+   "lab_off_mm": [
+    4.0,
+    9.399999618530273,
+    -38.29999923706055
+   ],
+   "aim_err_mm": 30.523714065551758,
+   "yaw_err_deg": 3.415205717086792,
+   "dz_mm": 38.22469712586102,
+   "grasp_cf": 0.0,
+   "kinect_vis": 1.0
+  },
+  {
+   "count": 2,
+   "grip_out": 1.0,
+   "exp_grip": 1.0,
+   "exp_phase": "approach",
+   "xy_err_mm": 9.288057975998033,
+   "lab_off_mm": [
+    6.199999809265137,
+    6.400000095367432,
+    -40.0
+   ],
+   "aim_err_mm": 30.303037643432617,
+   "yaw_err_deg": 4.184511661529541,
+   "dz_mm": 39.94601084346879,
+   "grasp_cf": 0.0,
+   "kinect_vis": 1.0
+  },
+  {
+   "count": 2,
+   "grip_out": 1.0,
+   "exp_grip": 1.0,
+   "exp_phase": "approach",
+   "xy_err_mm": 6.264546167898935,
+   "lab_off_mm": [
+    3.4000000953674316,
+    4.900000095367432,
+    -31.100000381469727
+   ],
+   "aim_err_mm": 31.971582412719727,
+   "yaw_err_deg": 5.0847673416137695,
+   "dz_mm": 31.029026750125748,
+   "grasp_cf": 0.0,
+   "kinect_vis": 1.0
+  },
+  {
+   "count": 2,
+   "grip_out": 1.0,
+   "exp_grip": 1.0,
+   "exp_phase": "approach",
+   "xy_err_mm": 7.953759056911723,
+   "lab_off_mm": [
+    1.7000000476837158,
+    7.699999809265137,
+    -30.799999237060547
+   ],
+   "aim_err_mm": 29.52046012878418,
+   "yaw_err_deg": 4.79777717590332,
+   "dz_mm": 30.782419891985345,
+   "grasp_cf": 0.0,
+   "kinect_vis": 1.0
+  },
+  {
+   "count": 2,
+   "grip_out": 1.0,
+   "exp_grip": 1.0,
+   "exp_phase": "approach",
+   "xy_err_mm": 10.404268926724207,
+   "lab_off_mm": [
+    3.5,
+    9.100000381469727,
+    -40.5
+   ],
+   "aim_err_mm": 24.394243240356445,
+   "yaw_err_deg": 4.027014255523682,
+   "dz_mm": 40.30811929238546,
+   "grasp_cf": 0.0,
+   "kinect_vis": 1.0
+  },
+  {
+   "count": 2,
+   "grip_out": 1.0,
+   "exp_grip": 1.0,
+   "exp_phase": "approach",
+   "xy_err_mm": 8.677988300703557,
+   "lab_off_mm": [
+    6.300000190734863,
+    5.400000095367432,
+    -38.5
+   ],
+   "aim_err_mm": 25.504356384277344,
+   "yaw_err_deg": 4.643617630004883,
+   "dz_mm": 38.41286028945327,
+   "grasp_cf": 0.0,
+   "kinect_vis": 1.0
+  },
+  {
+   "count": 2,
+   "grip_out": 1.0,
+   "exp_grip": 1.0,
+   "exp_phase": "approach",
+   "xy_err_mm": 5.2700221256410815,
+   "lab_off_mm": [
+    5.400000095367432,
+    1.2000000476837158,
+    -31.899999618530273
+   ],
+   "aim_err_mm": 24.0540828704834,
+   "yaw_err_deg": 4.263896465301514,
+   "dz_mm": 31.952998825937115,
+   "grasp_cf": 0.0,
+   "kinect_vis": 1.0
+  },
+  {
+   "count": 2,
+   "grip_out": 1.0,
+   "exp_grip": 1.0,
+   "exp_phase": "approach",
+   "xy_err_mm": 3.4232178034158403,
+   "lab_off_mm": [
+    2.5,
+    2.0999999046325684,
+    -25.5
+   ],
+   "aim_err_mm": 25.523265838623047,
+   "yaw_err_deg": 5.604617118835449,
+   "dz_mm": 25.460188509032356,
+   "grasp_cf": 0.0,
+   "kinect_vis": 1.0
+  },
+  {
+   "count": 2,
+   "grip_out": 1.0,
+   "exp_grip": 1.0,
+   "exp_phase": "approach",
+   "xy_err_mm": 4.99182158060771,
+   "lab_off_mm": [
+    1.100000023841858,
+    4.300000190734863,
+    -30.799999237060547
+   ],
+   "aim_err_mm": 32.449974060058594,
+   "yaw_err_deg": 4.515435695648193,
+   "dz_mm": 30.731156229168146,
+   "grasp_cf": 0.0,
+   "kinect_vis": 1.0
+  },
+  {
+   "count": 2,
+   "grip_out": 1.0,
+   "exp_grip": 1.0,
+   "exp_phase": "approach",
+   "xy_err_mm": 5.266934510099347,
+   "lab_off_mm": [
+    3.5,
+    3.200000047683716,
+    -37.900001525878906
+   ],
+   "aim_err_mm": 26.674381256103516,
+   "yaw_err_deg": 4.927692413330078,
+   "dz_mm": 37.86738007887579,
+   "grasp_cf": 0.0,
+   "kinect_vis": 1.0
+  },
+  {
+   "count": 2,
+   "grip_out": 1.0,
+   "exp_grip": 1.0,
+   "exp_phase": "approach",
+   "xy_err_mm": 6.7065084550878105,
+   "lab_off_mm": [
+    5.0,
+    3.9000000953674316,
+    -38.0
+   ],
+   "aim_err_mm": 21.077102661132812,
+   "yaw_err_deg": 4.406585693359375,
+   "dz_mm": 37.913389846423016,
+   "grasp_cf": 0.0,
+   "kinect_vis": 1.0
+  },
+  {
+   "count": 2,
+   "grip_out": 1.0,
+   "exp_grip": 1.0,
+   "exp_phase": "approach",
+   "xy_err_mm": 5.9425891045176575,
+   "lab_off_mm": [
+    6.199999809265137,
+    0.8999999761581421,
+    -32.099998474121094
+   ],
+   "aim_err_mm": 30.074087142944336,
+   "yaw_err_deg": 5.209201812744141,
+   "dz_mm": 32.17562988642838,
+   "grasp_cf": 0.0,
+   "kinect_vis": 1.0
+  },
+  {
+   "count": 2,
+   "grip_out": 1.0,
+   "exp_grip": 1.0,
+   "exp_phase": "approach",
+   "xy_err_mm": 2.864316148251043,
+   "lab_off_mm": [
+    3.0999999046325684,
+    0.10000000149011612,
+    -24.200000762939453
+   ],
+   "aim_err_mm": 26.909259796142578,
+   "yaw_err_deg": 4.817293643951416,
+   "dz_mm": 24.274005362121468,
+   "grasp_cf": 0.0,
+   "kinect_vis": 0.8
+  },
+  {
+   "count": 2,
+   "grip_out": 1.0,
+   "exp_grip": 1.0,
+   "exp_phase": "approach",
+   "xy_err_mm": 4.126914672648571,
+   "lab_off_mm": [
+    1.2000000476837158,
+    3.5999999046325684,
+    -28.100000381469727
+   ],
+   "aim_err_mm": 25.495485305786133,
+   "yaw_err_deg": 4.2133097648620605,
+   "dz_mm": 28.014865549894306,
+   "grasp_cf": 0.0,
+   "kinect_vis": 1.0
+  },
+  {
+   "count": 2,
+   "grip_out": 1.0,
+   "exp_grip": 1.0,
+   "exp_phase": "approach",
+   "xy_err_mm": 5.14794995986842,
+   "lab_off_mm": [
+    5.400000095367432,
+    0.8999999761581421,
+    -40.29999923706055
+   ],
+   "aim_err_mm": 24.199045181274414,
+   "yaw_err_deg": 4.468996524810791,
+   "dz_mm": 40.318619346090294,
+   "grasp_cf": 0.0,
+   "kinect_vis": 1.0
+  },
+  {
+   "count": 2,
+   "grip_out": 1.0,
+   "exp_grip": 1.0,
+   "exp_phase": "approach",
+   "xy_err_mm": 6.418649950313437,
+   "lab_off_mm": [
+    5.599999904632568,
+    3.0,
+    -31.100000381469727
+   ],
+   "aim_err_mm": 25.633493423461914,
+   "yaw_err_deg": 4.332055568695068,
+   "dz_mm": 31.105213232801823,
+   "grasp_cf": 0.0,
+   "kinect_vis": 1.0
+  },
+  {
+   "count": 2,
+   "grip_out": 1.0,
+   "exp_grip": 1.0,
+   "exp_phase": "approach",
+   "xy_err_mm": 4.633276075662979,
+   "lab_off_mm": [
+    4.599999904632568,
+    1.2999999523162842,
+    -22.600000381469727
+   ],
+   "aim_err_mm": 22.478778839111328,
+   "yaw_err_deg": 4.0037713050842285,
+   "dz_mm": 22.59569609018148,
+   "grasp_cf": 0.0,
+   "kinect_vis": 0.8
+  },
+  {
+   "count": 2,
+   "grip_out": 1.0,
+   "exp_grip": 1.0,
+   "exp_phase": "approach",
+   "xy_err_mm": 5.061013800035271,
+   "lab_off_mm": [
+    5.400000095367432,
+    -1.100000023841858,
+    -21.0
+   ],
+   "aim_err_mm": 19.446563720703125,
+   "yaw_err_deg": 3.484163522720337,
+   "dz_mm": 21.072236554158177,
+   "grasp_cf": 0.0,
+   "kinect_vis": 0.8
+  },
+  {
+   "count": 2,
+   "grip_out": 1.0,
+   "exp_grip": 1.0,
+   "exp_phase": "approach",
+   "xy_err_mm": 3.728844956396761,
+   "lab_off_mm": [
+    4.0,
+    -1.0,
+    -20.700000762939453
+   ],
+   "aim_err_mm": 16.379531860351562,
+   "yaw_err_deg": 2.9974355697631836,
+   "dz_mm": 20.76384050503639,
+   "grasp_cf": 0.0,
+   "kinect_vis": 0.8
+  },
+  {
+   "count": 2,
+   "grip_out": 1.0,
+   "exp_grip": 1.0,
+   "exp_phase": "approach",
+   "xy_err_mm": 3.09317810431119,
+   "lab_off_mm": [
+    2.4000000953674316,
+    1.7000000476837158,
+    -24.200000762939453
+   ],
+   "aim_err_mm": 18.426237106323242,
+   "yaw_err_deg": 3.051239013671875,
+   "dz_mm": 24.17549427043449,
+   "grasp_cf": 0.0,
+   "kinect_vis": 1.0
+  },
+  {
+   "count": 2,
+   "grip_out": 1.0,
+   "exp_grip": 1.0,
+   "exp_phase": "approach",
+   "xy_err_mm": 9.723887350287523,
+   "lab_off_mm": [
+    1.2000000476837158,
+    9.199999809265137,
+    -33.79999923706055
+   ],
+   "aim_err_mm": 28.89309310913086,
+   "yaw_err_deg": 3.435145378112793,
+   "dz_mm": 33.70369989968373,
+   "grasp_cf": 0.0,
+   "kinect_vis": 1.0
+  },
+  {
+   "count": 2,
+   "grip_out": 1.0,
+   "exp_grip": 1.0,
+   "exp_phase": "approach",
+   "xy_err_mm": 7.9777525116725965,
+   "lab_off_mm": [
+    3.9000000953674316,
+    6.099999904632568,
+    -39.099998474121094
+   ],
+   "aim_err_mm": 25.785303115844727,
+   "yaw_err_deg": 2.9908230304718018,
+   "dz_mm": 38.97294357770932,
+   "grasp_cf": 0.0,
+   "kinect_vis": 1.0
+  },
+  {
+   "count": 2,
+   "grip_out": 1.0,
+   "exp_grip": 1.0,
+   "exp_phase": "approach",
+   "xy_err_mm": 6.155295954796817,
+   "lab_off_mm": [
+    3.799999952316284,
+    4.199999809265137,
+    -39.0
+   ],
+   "aim_err_mm": 28.19930076599121,
+   "yaw_err_deg": 4.682663917541504,
+   "dz_mm": 38.942200605790255,
+   "grasp_cf": 0.0,
+   "kinect_vis": 1.0
+  },
+  {
+   "count": 2,
+   "grip_out": 1.0,
+   "exp_grip": 1.0,
+   "exp_phase": "approach",
+   "xy_err_mm": 3.8318180431831736,
+   "lab_off_mm": [
+    2.700000047683716,
+    2.0,
+    -36.400001525878906
+   ],
+   "aim_err_mm": 31.473758697509766,
+   "yaw_err_deg": 4.243929386138916,
+   "dz_mm": 36.31637046864779,
+   "grasp_cf": 0.0,
+   "kinect_vis": 1.0
+  },
+  {
+   "count": 2,
+   "grip_out": 1.0,
+   "exp_grip": 1.0,
+   "exp_phase": "approach",
+   "xy_err_mm": 7.0348113103790455,
+   "lab_off_mm": [
+    0.6000000238418579,
+    6.099999904632568,
+    -37.29999923706055
+   ],
+   "aim_err_mm": 25.196889877319336,
+   "yaw_err_deg": 4.162290096282959,
+   "dz_mm": 37.16208854193386,
+   "grasp_cf": 0.0,
+   "kinect_vis": 1.0
+  },
+  {
+   "count": 2,
+   "grip_out": 1.0,
+   "exp_grip": 1.0,
+   "exp_phase": "approach",
+   "xy_err_mm": 6.575927711690573,
+   "lab_off_mm": [
+    3.700000047683716,
+    4.599999904632568,
+    -40.29999923706055
+   ],
+   "aim_err_mm": 27.381567001342773,
+   "yaw_err_deg": 4.282333850860596,
+   "dz_mm": 40.16071596931979,
+   "grasp_cf": 0.0,
+   "kinect_vis": 1.0
+  },
+  {
+   "count": 2,
+   "grip_out": 1.0,
+   "exp_grip": 1.0,
+   "exp_phase": "approach",
+   "xy_err_mm": 6.485909450951091,
+   "lab_off_mm": [
+    3.5,
+    4.800000190734863,
+    -39.29999923706055
+   ],
+   "aim_err_mm": 27.743270874023438,
+   "yaw_err_deg": 5.324595928192139,
+   "dz_mm": 39.250201919052905,
+   "grasp_cf": 0.0,
+   "kinect_vis": 1.0
+  },
+  {
+   "count": 2,
+   "grip_out": 1.0,
+   "exp_grip": 1.0,
+   "exp_phase": "approach",
+   "xy_err_mm": 4.713596393002419,
+   "lab_off_mm": [
+    2.4000000953674316,
+    3.299999952316284,
+    -39.5
+   ],
+   "aim_err_mm": 30.978696823120117,
+   "yaw_err_deg": 5.081274032592773,
+   "dz_mm": 39.4177829100869,
+   "grasp_cf": 0.0,
+   "kinect_vis": 1.0
+  },
+  {
+   "count": 2,
+   "grip_out": 1.0,
+   "exp_grip": 1.0,
+   "exp_phase": "approach",
+   "xy_err_mm": 5.530504145744088,
+   "lab_off_mm": [
+    2.5,
+    4.199999809265137,
+    -39.599998474121094
+   ],
+   "aim_err_mm": 27.709596633911133,
+   "yaw_err_deg": 4.996878147125244,
+   "dz_mm": 39.544195686493325,
+   "grasp_cf": 0.0,
+   "kinect_vis": 1.0
+  },
+  {
+   "count": 2,
+   "grip_out": 1.0,
+   "exp_grip": 1.0,
+   "exp_phase": "approach",
+   "xy_err_mm": 4.9116807251203705,
+   "lab_off_mm": [
+    2.0999999046325684,
+    3.700000047683716,
+    -39.900001525878906
+   ],
+   "aim_err_mm": 31.296173095703125,
+   "yaw_err_deg": 5.592184543609619,
+   "dz_mm": 39.80693568427204,
+   "grasp_cf": 0.0,
+   "kinect_vis": 1.0
+  },
+  {
+   "count": 2,
+   "grip_out": 1.0,
+   "exp_grip": 1.0,
+   "exp_phase": "approach",
+   "xy_err_mm": 4.483003361819655,
+   "lab_off_mm": [
+    2.200000047683716,
+    3.0999999046325684,
+    -39.900001525878906
+   ],
+   "aim_err_mm": 31.286191940307617,
+   "yaw_err_deg": 5.9995903968811035,
+   "dz_mm": 39.79882992326955,
+   "grasp_cf": 0.0,
+   "kinect_vis": 1.0
+  },
+  {
+   "count": 2,
+   "grip_out": 1.0,
+   "exp_grip": 1.0,
+   "exp_phase": "approach",
+   "xy_err_mm": 7.421978710564218,
+   "lab_off_mm": [
+    3.799999952316284,
+    5.599999904632568,
+    -39.79999923706055
+   ],
+   "aim_err_mm": 30.89141845703125,
+   "yaw_err_deg": 4.329045295715332,
+   "dz_mm": 39.67926362863801,
+   "grasp_cf": 0.0,
+   "kinect_vis": 1.0
+  },
+  {
+   "count": 2,
+   "grip_out": 1.0,
+   "exp_grip": 1.0,
+   "exp_phase": "approach",
+   "xy_err_mm": 5.90798339564584,
+   "lab_off_mm": [
+    6.099999904632568,
+    1.2999999523162842,
+    -38.20000076293945
+   ],
+   "aim_err_mm": 31.30592155456543,
+   "yaw_err_deg": 5.362797260284424,
+   "dz_mm": 38.278379745685825,
+   "grasp_cf": 0.0,
+   "kinect_vis": 1.0
+  },
+  {
+   "count": 2,
+   "grip_out": 1.0,
+   "exp_grip": 1.0,
+   "exp_phase": "approach",
+   "xy_err_mm": 4.38883609326188,
+   "lab_off_mm": [
+    3.0999999046325684,
+    2.700000047683716,
+    -31.100000381469727
+   ],
+   "aim_err_mm": 29.53752899169922,
+   "yaw_err_deg": 4.7076897621154785,
+   "dz_mm": 31.09498376435898,
+   "grasp_cf": 0.0,
+   "kinect_vis": 1.0
+  },
+  {
+   "count": 2,
+   "grip_out": 1.0,
+   "exp_grip": 1.0,
+   "exp_phase": "approach",
+   "xy_err_mm": 9.324479463021447,
+   "lab_off_mm": [
+    0.8999999761581421,
+    8.800000190734863,
+    -33.79999923706055
+   ],
+   "aim_err_mm": 32.042442321777344,
+   "yaw_err_deg": 4.203671932220459,
+   "dz_mm": 33.632116965907315,
+   "grasp_cf": 0.0,
+   "kinect_vis": 1.0
+  },
+  {
+   "count": 2,
+   "grip_out": 1.0,
+   "exp_grip": 1.0,
+   "exp_phase": "approach",
+   "xy_err_mm": 9.872465076316704,
+   "lab_off_mm": [
+    8.100000381469727,
+    5.199999809265137,
+    -40.900001525878906
+   ],
+   "aim_err_mm": 26.477981567382812,
+   "yaw_err_deg": 3.026496648788452,
+   "dz_mm": 40.81346191502207,
+   "grasp_cf": 0.0,
+   "kinect_vis": 1.0
+  },
+  {
+   "count": 2,
+   "grip_out": 1.0,
+   "exp_grip": 1.0,
+   "exp_phase": "approach",
+   "xy_err_mm": 5.333147017687488,
+   "lab_off_mm": [
+    5.900000095367432,
+    0.10000000149011612,
+    -35.79999923706055
+   ],
+   "aim_err_mm": 28.485912322998047,
+   "yaw_err_deg": 4.751368522644043,
+   "dz_mm": 35.91460439118156,
+   "grasp_cf": 0.0,
+   "kinect_vis": 1.0
+  },
+  {
+   "count": 2,
+   "grip_out": 1.0,
+   "exp_grip": 1.0,
+   "exp_phase": "approach",
+   "xy_err_mm": 3.2054581320861626,
+   "lab_off_mm": [
+    0.8999999761581421,
+    2.9000000953674316,
+    -28.899999618530273
+   ],
+   "aim_err_mm": 30.40623664855957,
+   "yaw_err_deg": 6.916740417480469,
+   "dz_mm": 28.880675255776286,
+   "grasp_cf": 0.0,
+   "kinect_vis": 1.0
+  },
+  {
+   "count": 2,
+   "grip_out": 1.0,
+   "exp_grip": 1.0,
+   "exp_phase": "approach",
+   "xy_err_mm": 4.570543313023439,
+   "lab_off_mm": [
+    -0.4000000059604645,
+    4.0,
+    -38.900001525878906
+   ],
+   "aim_err_mm": 34.636024475097656,
+   "yaw_err_deg": 5.9422783851623535,
+   "dz_mm": 38.82036517308497,
+   "grasp_cf": 0.0,
+   "kinect_vis": 1.0
+  },
+  {
+   "count": 2,
+   "grip_out": 1.0,
+   "exp_grip": 1.0,
+   "exp_phase": "approach",
+   "xy_err_mm": 6.297137499581957,
+   "lab_off_mm": [
+    3.299999952316284,
+    4.300000190734863,
+    -42.099998474121094
+   ],
+   "aim_err_mm": 27.749229431152344,
+   "yaw_err_deg": 5.218911647796631,
+   "dz_mm": 41.956192692953316,
+   "grasp_cf": 0.0,
+   "kinect_vis": 1.0
+  },
+  {
+   "count": 2,
+   "grip_out": 1.0,
+   "exp_grip": 1.0,
+   "exp_phase": "approach",
+   "xy_err_mm": 6.532300079729604,
+   "lab_off_mm": [
+    2.5999999046325684,
+    5.400000095367432,
+    -39.79999923706055
+   ],
+   "aim_err_mm": 25.00929832458496,
+   "yaw_err_deg": 5.8089518547058105,
+   "dz_mm": 39.76412761648164,
+   "grasp_cf": 0.0,
+   "kinect_vis": 1.0
+  },
+  {
+   "count": 2,
+   "grip_out": 1.0,
+   "exp_grip": 1.0,
+   "exp_phase": "approach",
+   "xy_err_mm": 5.154960722450126,
+   "lab_off_mm": [
+    5.699999809265137,
+    0.4000000059604645,
+    -38.20000076293945
+   ],
+   "aim_err_mm": 28.845319747924805,
+   "yaw_err_deg": 6.701504707336426,
+   "dz_mm": 38.326293192930564,
+   "grasp_cf": 0.0,
+   "kinect_vis": 1.0
+  },
+  {
+   "count": 2,
+   "grip_out": 1.0,
+   "exp_grip": 1.0,
+   "exp_phase": "approach",
+   "xy_err_mm": 4.228920901597205,
+   "lab_off_mm": [
+    1.600000023841858,
+    3.5,
+    -30.700000762939453
+   ],
+   "aim_err_mm": 27.33230209350586,
+   "yaw_err_deg": 4.8733062744140625,
+   "dz_mm": 30.65087989154208,
+   "grasp_cf": 0.0,
+   "kinect_vis": 1.0
+  },
+  {
+   "count": 2,
+   "grip_out": 1.0,
+   "exp_grip": 1.0,
+   "exp_phase": "approach",
+   "xy_err_mm": 8.347714909393884,
+   "lab_off_mm": [
+    3.0,
+    7.199999809265137,
+    -37.099998474121094
+   ],
+   "aim_err_mm": 31.970701217651367,
+   "yaw_err_deg": 4.457825183868408,
+   "dz_mm": 36.930760447743566,
+   "grasp_cf": 0.0,
+   "kinect_vis": 1.0
+  },
+  {
+   "count": 2,
+   "grip_out": 1.0,
+   "exp_grip": 1.0,
+   "exp_phase": "approach",
+   "xy_err_mm": 9.169654314036723,
+   "lab_off_mm": [
+    5.0,
+    7.099999904632568,
+    -39.099998474121094
+   ],
+   "aim_err_mm": 27.535093307495117,
+   "yaw_err_deg": 4.3615288734436035,
+   "dz_mm": 38.949924555286884,
+   "grasp_cf": 0.0,
+   "kinect_vis": 1.0
+  },
+  {
+   "count": 2,
+   "grip_out": 1.0,
+   "exp_grip": 1.0,
+   "exp_phase": "approach",
+   "xy_err_mm": 8.377175637584921,
+   "lab_off_mm": [
+    5.900000095367432,
+    5.699999809265137,
+    -37.29999923706055
+   ],
+   "aim_err_mm": 28.59613800048828,
+   "yaw_err_deg": 5.0047993659973145,
+   "dz_mm": 37.23795964563036,
+   "grasp_cf": 0.0,
+   "kinect_vis": 1.0
+  },
+  {
+   "count": 2,
+   "grip_out": 1.0,
+   "exp_grip": 1.0,
+   "exp_phase": "approach",
+   "xy_err_mm": 5.7373242995017595,
+   "lab_off_mm": [
+    6.5,
+    -2.5,
+    -33.20000076293945
+   ],
+   "aim_err_mm": 25.644451141357422,
+   "yaw_err_deg": 6.508718490600586,
+   "dz_mm": 33.46382525962879,
+   "grasp_cf": 0.0,
+   "kinect_vis": 0.8
+  },
+  {
+   "count": 2,
+   "grip_out": 1.0,
+   "exp_grip": 1.0,
+   "exp_phase": "approach",
+   "xy_err_mm": 1.7550169255260217,
+   "lab_off_mm": [
+    2.200000047683716,
+    -1.399999976158142,
+    -29.399999618530273
+   ],
+   "aim_err_mm": 36.59474182128906,
+   "yaw_err_deg": 5.6329474449157715,
+   "dz_mm": 29.51248610484163,
+   "grasp_cf": 0.0,
+   "kinect_vis": 0.8
+  },
+  {
+   "count": 2,
+   "grip_out": 1.0,
+   "exp_grip": 1.0,
+   "exp_phase": "approach",
+   "xy_err_mm": 6.456825715948618,
+   "lab_off_mm": [
+    2.0,
+    5.5,
+    -34.099998474121094
+   ],
+   "aim_err_mm": 26.37430191040039,
+   "yaw_err_deg": 4.751278877258301,
+   "dz_mm": 33.99387743476371,
+   "grasp_cf": 0.0,
+   "kinect_vis": 1.0
+  },
+  {
+   "count": 2,
+   "grip_out": 1.0,
+   "exp_grip": 1.0,
+   "exp_phase": "approach",
+   "xy_err_mm": 9.768355396152371,
+   "lab_off_mm": [
+    7.300000190734863,
+    6.0,
+    -40.20000076293945
+   ],
+   "aim_err_mm": 27.696800231933594,
+   "yaw_err_deg": 3.8634443283081055,
+   "dz_mm": 40.14148931999789,
+   "grasp_cf": 0.0,
+   "kinect_vis": 1.0
+  },
+  {
+   "count": 2,
+   "grip_out": 1.0,
+   "exp_grip": 1.0,
+   "exp_phase": "approach",
+   "xy_err_mm": 6.068379882132435,
+   "lab_off_mm": [
+    6.099999904632568,
+    1.5,
+    -35.900001525878906
+   ],
+   "aim_err_mm": 25.930082321166992,
+   "yaw_err_deg": 3.9990649223327637,
+   "dz_mm": 35.98256951010229,
+   "grasp_cf": 0.0,
+   "kinect_vis": 1.0
+  },
+  {
+   "count": 2,
+   "grip_out": 1.0,
+   "exp_grip": 1.0,
+   "exp_phase": "approach",
+   "xy_err_mm": 5.45118877435433,
+   "lab_off_mm": [
+    3.5,
+    4.0,
+    -27.600000381469727
+   ],
+   "aim_err_mm": 28.286474227905273,
+   "yaw_err_deg": 4.831928730010986,
+   "dz_mm": 27.56108197933916,
+   "grasp_cf": 0.0,
+   "kinect_vis": 1.0
+  },
+  {
+   "count": 2,
+   "grip_out": 1.0,
+   "exp_grip": 1.0,
+   "exp_phase": "approach",
+   "xy_err_mm": 5.726969869000403,
+   "lab_off_mm": [
+    3.299999952316284,
+    4.300000190734863,
+    -28.799999237060547
+   ],
+   "aim_err_mm": 30.341482162475586,
+   "yaw_err_deg": 4.8835129737854,
+   "dz_mm": 28.7712795838327,
+   "grasp_cf": 0.0,
+   "kinect_vis": 1.0
+  },
+  {
+   "count": 2,
+   "grip_out": 1.0,
+   "exp_grip": 1.0,
+   "exp_phase": "approach",
+   "xy_err_mm": 7.50433098983354,
+   "lab_off_mm": [
+    1.2999999523162842,
+    6.699999809265137,
+    -33.900001525878906
+   ],
+   "aim_err_mm": 24.9124698638916,
+   "yaw_err_deg": 4.348311424255371,
+   "dz_mm": 33.72347365313792,
+   "grasp_cf": 0.0,
+   "kinect_vis": 1.0
+  },
+  {
+   "count": 2,
+   "grip_out": 1.0,
+   "exp_grip": 1.0,
+   "exp_phase": "approach",
+   "xy_err_mm": 9.121450547736414,
+   "lab_off_mm": [
+    4.900000095367432,
+    6.800000190734863,
+    -41.0
+   ],
+   "aim_err_mm": 20.6351261138916,
+   "yaw_err_deg": 3.0042548179626465,
+   "dz_mm": 40.85273031937964,
+   "grasp_cf": 0.0,
+   "kinect_vis": 1.0
+  },
+  {
+   "count": 2,
+   "grip_out": 1.0,
+   "exp_grip": 1.0,
+   "exp_phase": "approach",
+   "xy_err_mm": 7.540667742154285,
+   "lab_off_mm": [
+    5.5,
+    4.800000190734863,
+    -35.099998474121094
+   ],
+   "aim_err_mm": 26.18287467956543,
+   "yaw_err_deg": 4.600759983062744,
+   "dz_mm": 35.09519034440299,
+   "grasp_cf": 0.0,
+   "kinect_vis": 1.0
+  },
+  {
+   "count": 2,
+   "grip_out": 1.0,
+   "exp_grip": 1.0,
+   "exp_phase": "approach",
+   "xy_err_mm": 11.949127304337118,
+   "lab_off_mm": [
+    10.100000381469727,
+    -3.299999952316284,
+    -52.29999923706055
+   ],
+   "aim_err_mm": 15.655152320861816,
+   "yaw_err_deg": -0.3392699658870697,
+   "dz_mm": 51.97078524755354,
+   "grasp_cf": 0.0,
+   "kinect_vis": 1.0
+  },
+  {
+   "count": 2,
+   "grip_out": 1.0,
+   "exp_grip": 1.0,
+   "exp_phase": "approach",
+   "xy_err_mm": 10.753600610469556,
+   "lab_off_mm": [
+    5.900000095367432,
+    -8.800000190734863,
+    -18.799999237060547
+   ],
+   "aim_err_mm": 4.981393337249756,
+   "yaw_err_deg": -0.15528908371925354,
+   "dz_mm": 18.683167489309316,
+   "grasp_cf": 0.0,
+   "kinect_vis": 0.4
+  },
+  {
+   "count": 2,
+   "grip_out": 1.0,
+   "exp_grip": 1.0,
+   "exp_phase": "approach",
+   "xy_err_mm": 7.141512857509315,
+   "lab_off_mm": [
+    4.199999809265137,
+    -5.599999904632568,
+    -14.300000190734863
+   ],
+   "aim_err_mm": 3.6307506561279297,
+   "yaw_err_deg": -0.3676196336746216,
+   "dz_mm": 14.26294287823375,
+   "grasp_cf": 0.0,
+   "kinect_vis": 0.4
+  },
+  {
+   "count": 2,
+   "grip_out": 1.0,
+   "exp_grip": 1.0,
+   "exp_phase": "approach",
+   "xy_err_mm": 1.262137982228205,
+   "lab_off_mm": [
+    0.20000000298023224,
+    1.2999999523162842,
+    -10.899999618530273
+   ],
+   "aim_err_mm": 11.548443794250488,
+   "yaw_err_deg": -1.271820306777954,
+   "dz_mm": 10.951497660314093,
+   "grasp_cf": 1.0,
+   "kinect_vis": 0.4
+  },
+  {
+   "count": 2,
+   "grip_out": -0.07233774662017822,
+   "exp_grip": -1.0,
+   "exp_phase": "close",
+   "xy_err_mm": 3.0375096589082533,
+   "lab_off_mm": [
+    2.9000000953674316,
+    -0.20000000298023224,
+    -6.099999904632568
+   ],
+   "aim_err_mm": 6.761936187744141,
+   "yaw_err_deg": -2.1778640747070312,
+   "dz_mm": 6.005376895968331,
+   "grasp_cf": 1.0,
+   "kinect_vis": 0.4
+  },
+  {
+   "count": 2,
+   "grip_out": 1.0,
+   "exp_grip": 1.0,
+   "exp_phase": "retreat",
+   "xy_err_mm": 11.891941455522629,
+   "lab_off_mm": [
+    10.0,
+    -5.0,
+    -63.099998474121094
+   ],
+   "aim_err_mm": 24.554039001464844,
+   "yaw_err_deg": -0.6602331399917603,
+   "dz_mm": 62.91755655240644,
+   "grasp_cf": 0.0,
+   "kinect_vis": 0.6
+  }
+ ]
+}

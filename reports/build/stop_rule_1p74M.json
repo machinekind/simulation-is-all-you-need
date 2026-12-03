@@ -1,0 +1,132 @@
+{
+ "ckpt": "runs/mac_build_s0/best_home_1p74M.pt",
+ "p_done": 0.5,
+ "confirm": 5,
+ "none": {
+  "0": {
+   "success": 0.5,
+   "premature": 0.0,
+   "timeout": 0.5,
+   "collapse": 0.0,
+   "stacked": 0.0625,
+   "n_pick": 0.0,
+   "fired": 0.0,
+   "complete": 0.5
+  },
+  "1": {
+   "success": 0.1875,
+   "premature": 0.125,
+   "timeout": 0.625,
+   "collapse": 0.0,
+   "stacked": 0.375,
+   "n_pick": 1.0,
+   "fired": 0.0,
+   "complete": 0.1875
+  },
+  "2": {
+   "success": 0.0,
+   "premature": 0.375,
+   "timeout": 0.625,
+   "collapse": 0.0,
+   "stacked": 0.5,
+   "n_pick": 2.0,
+   "fired": 0.0,
+   "complete": 0.0
+  },
+  "3": {
+   "success": 0.0,
+   "premature": 0.1875,
+   "timeout": 0.8125,
+   "collapse": 0.0,
+   "stacked": 0.625,
+   "n_pick": 3.0,
+   "fired": 0.0,
+   "complete": 0.0
+  }
+ },
+ "rule": {
+  "0": {
+   "success": 0.625,
+   "premature": 0.0,
+   "timeout": 0.375,
+   "collapse": 0.0,
+   "stacked": 0.0625,
+   "n_pick": 0.0,
+   "fired": 0.625,
+   "complete": 0.625
+  },
+  "1": {
+   "success": 0.1875,
+   "premature": 0.25,
+   "timeout": 0.5,
+   "collapse": 0.0,
+   "stacked": 0.3125,
+   "n_pick": 1.0,
+   "fired": 0.4375,
+   "complete": 0.1875
+  },
+  "2": {
+   "success": 0.0,
+   "premature": 0.625,
+   "timeout": 0.375,
+   "collapse": 0.0,
+   "stacked": 0.4375,
+   "n_pick": 2.0,
+   "fired": 0.625,
+   "complete": 0.0
+  },
+  "3": {
+   "success": 0.0,
+   "premature": 0.125,
+   "timeout": 0.875,
+   "collapse": 0.0,
+   "stacked": 0.625,
+   "n_pick": 3.0,
+   "fired": 0.125,
+   "complete": 0.0
+  }
+ },
+ "head": {
+  "0": {
+   "frames": 2593,
+   "done_frac": 0.9791747011183957,
+   "precision": 1.0,
+   "recall": 0.19929105947223316,
+   "acc": 0.21596606247589664,
+   "hold_acc": 0.9830312379483224
+  },
+  "1": {
+   "frames": 6074,
+   "done_frac": 0.1960816595324333,
+   "precision": 0.5555555555555556,
+   "recall": 0.11754827875734676,
+   "acc": 0.808528152782351,
+   "hold_acc": 0.896773131379651
+  },
+  "2": {
+   "frames": 8847,
+   "done_frac": 0.0021476206623714253,
+   "precision": 0.0,
+   "recall": 0.0,
+   "acc": 0.9177122188312422,
+   "hold_acc": 0.9724200293884933
+  },
+  "3": {
+   "frames": 12959,
+   "done_frac": 0.025233428505285902,
+   "precision": 0.0,
+   "recall": 0.0,
+   "acc": 0.9511536383980246,
+   "hold_acc": 0.9175862335056717
+  },
+  "all": {
+   "frames": 30473,
+   "done_frac": 0.13375775276474255,
+   "precision": 0.3643542019176537,
+   "recall": 0.15848871442590776,
+   "acc": 0.8504577822990844,
+   "hold_acc": 0.9349260000656319
+  }
+ },
+ "minutes": 53.15378813346227
+}

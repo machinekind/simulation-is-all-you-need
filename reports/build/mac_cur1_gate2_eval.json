@@ -1,0 +1,57 @@
+{
+ "driver": "student",
+ "stop": "build_head_rule",
+ "ckpt": "runs/mac_cur1/ckpt_001939200.pt",
+ "steps": 1939200,
+ "per_count": {
+  "0": {
+   "n": 16,
+   "stop_ok": 0.9375,
+   "complete": 0.9375,
+   "premature": 0.0,
+   "timeout": 0.0625,
+   "collapse": 0.0,
+   "stacked": 0.0,
+   "n_pick": 0.0,
+   "aligned_of_placed": null,
+   "steps": 64.5
+  },
+  "1": {
+   "n": 16,
+   "stop_ok": 0.3125,
+   "complete": 0.25,
+   "premature": 0.25,
+   "timeout": 0.4375,
+   "collapse": 0.0,
+   "stacked": 0.25,
+   "n_pick": 1.0,
+   "aligned_of_placed": 1.0,
+   "steps": 280.75
+  },
+  "2": {
+   "n": 16,
+   "stop_ok": 0.0625,
+   "complete": 0.0,
+   "premature": 0.6875,
+   "timeout": 0.25,
+   "collapse": 0.0,
+   "stacked": 0.5,
+   "n_pick": 2.0,
+   "aligned_of_placed": 0.75,
+   "steps": 427.5
+  }
+ },
+ "all": {
+  "n": 48,
+  "stop_ok": 0.4375,
+  "complete": 0.3958333333333333,
+  "premature": 0.3125,
+  "timeout": 0.25,
+  "collapse": 0.0,
+  "stacked": 0.25,
+  "n_pick": 1.0,
+  "aligned_of_placed": 0.8333333333333334,
+  "steps": 257.5833333333333
+ },
+ "minutes": 21.282601169745128
+}

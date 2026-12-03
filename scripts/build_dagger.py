@@ -25,17 +25,19 @@ import torch
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from stacking import ROOT  # noqa: E402
 from stacking.env import StackingEnv  # noqa: E402
-from stacking.temporal import CONTEXT, TemporalStudent, TokenBuffer  # noqa: E402
+from stacking.temporal import CONTEXT, StopRule, TemporalStudent, TokenBuffer  # noqa: E402
 
 STORE = {"depth": np.float16, "wrist": np.float16, "proprio": np.float32, "cam": np.float32, "priv": np.float32,
-         "wrist_label": np.float32, "build_label": np.float32, "expert": np.float32}
+         "wrist_label": np.float32, "build_label": np.float32, "aim_label": np.float32, "expert": np.float32}
 ACT_KEYS = ("depth", "wrist", "proprio", "cam")
+HOME_REL = torch.tensor([0.16 - 0.185, 0.10, 0.07])   # task_v3 build.home_tcp_m minus the nominal stack centre
 
 
 def env_kwargs(args):
     return dict(stage=6, obs_mode="depth", viewpoint="wide", n_views=1, wrist=True, da=True, task_cfg="task_v3",
                 rand_cfg="randomization_v3", rand="full", calib_noise=True, calib_dz=0.004, servo="sysid", ctrl_i=0.3,
-                grip="binary", block_steps=250, expert=True, expert_grasp=True, wrist_camfx=args.wrist_camfx)
+                grip="binary", block_steps=250, expert=True, expert_grasp=True, wrist_camfx=args.wrist_camfx,
+                wrist_size=args.wrist_size)
 
 
 class Ring:
@@ -111,9 +113,22 @@ def train_step(model, opt, ring, args, rng, dev):
     h = model.temporal(seq.reshape(B * L, CONTEXT, -1))[:, -1]                # (B*L, d)
     mu = model.act_from(h, t_cur.reshape(B * L, -1))
     ex = cur["expert"]
-    loss_bc = bc_loss(mu, ex[:, :5], ex[:, 5])
+    w = ex[:, 5]
+    if args.leave_home_weight != 1.0:
+        # near home while a pickable block is left (build_label done = 0): the states where the student hesitated and
+        # the 3 s hold ended the episode as a premature stop -- weight the expert's "leave home" labels up
+        tcp = cur["proprio"][:, 6:9]                       # TCP - nominal stack centre (obs.build_proprio)
+        near = (tcp - HOME_REL.to(tcp.device)).norm(dim=-1) < 0.04
+        w = w * torch.where(near & (cur["build_label"][:, 0] < 0.5), args.leave_home_weight, 1.0)
+    if args.stop_weight != 1.0:                            # done frames: the go-home labels matter less now
+        done = (cur["build_label"][:, 0] > 0.5) & (cur["build_label"][:, 3] < 0.5)
+        w = w * torch.where(done, args.stop_weight, 1.0)
+    if args.close_weight != 1.0:                           # the expert closing on a block it is centred over
+        w = w * torch.where(cur["aim_label"][:, 6] > 0.5, args.close_weight, 1.0)
+    loss_bc = bc_loss(mu, ex[:, :5], w)
     aux = model.aux_losses(cur, z, zw, h.reshape(B, L, -1), cur["build_label"])
-    loss = loss_bc + args.aux_coef * (aux["geo"] + aux["wgeo"]) + args.build_coef * aux["build"]
+    aux["aim"] = model.aim_loss(h, t_cur.reshape(B * L, -1), cur["aim_label"])
+    loss = loss_bc + args.aux_coef * (aux["geo"] + aux["wgeo"]) + args.build_coef * aux["build"] + args.aim_coef * aux["aim"]
     opt.zero_grad()
     loss.backward()
     torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
@@ -149,8 +164,10 @@ def summarize(eps):
 def load_init(model, path):
     sd = torch.load(path, map_location="cpu", weights_only=False)["model"]
     own = model.state_dict()
-    if any(k.startswith("token.") for k in sd):            # a build-student checkpoint: everything
-        print("init (build student):", model.load_state_dict(sd, strict=False), flush=True)
+    if any(k.startswith("token.") for k in sd):            # a build-student checkpoint: everything that fits
+        skip = [k for k in sd if k in own and own[k].shape != sd[k].shape]
+        sd = {k: v for k, v in sd.items() if k not in skip}
+        print("init (build student):", model.load_state_dict(sd, strict=False), "shape-skipped:", skip, flush=True)
         return
     keep = ("encoder.", "wrist_encoder.", "geo.", "wrist_geo.", "norms.proprio.", "norms.cam.", "norms.priv.")
     sub = {k: v for k, v in sd.items() if k.startswith(keep) and k in own and own[k].shape == v.shape}
@@ -176,10 +193,24 @@ def main():
     ap.add_argument("--beta-min", type=float, default=0.05)
     ap.add_argument("--beta-steps", type=float, default=3e6)
     ap.add_argument("--noise", type=float, default=0.05)
+    ap.add_argument("--near-start", type=float, default=0.0, help="share of episodes starting just off a pickable block")
+    ap.add_argument("--hand-start", type=float, default=0.0, help="share of episodes starting with a block in the jaws")
+    ap.add_argument("--curriculum", default=None,
+                    help="JSON file re-read every iteration: {\"pick_probs\": [p0, p1, ...], \"stage\": k} (scripts/diag/build_curriculum.py)")
     ap.add_argument("--aux-coef", type=float, default=0.3)
+    ap.add_argument("--aim-coef", type=float, default=0.5, help="aim head (offset to the expert's goal) loss weight")
+    ap.add_argument("--close-weight", type=float, default=1.0, help="BC weight of the expert's close-on-block steps")
+    ap.add_argument("--action-stop", action="store_true",
+                    help="old behaviour: student-driven episodes stop when the action head goes home (default: build-head StopRule)")
+    ap.add_argument("--stop-weight", type=float, default=0.3,
+                    help="BC weight of done-state frames (nothing pickable left, nothing held): the StopRule owns stopping")
+    ap.add_argument("--leave-home-weight", type=float, default=1.0,
+                    help="BC weight of samples within 4 cm of home while a pickable block is left")
     ap.add_argument("--build-coef", type=float, default=0.3)
     ap.add_argument("--norm-steps", type=float, default=5e5, help="update input normalisers for this many steps")
     ap.add_argument("--da-px", type=int, default=196)
+    ap.add_argument("--wrist-size", type=int, default=None, help="wrist input size (default = Kinect S, 96)")
+    ap.add_argument("--da-wrist-px", type=int, default=None, help="Depth Anything input size for the wrist (default --da-px)")
     ap.add_argument("--da-trt", action="store_true")
     ap.add_argument("--da-coreml", action="store_true")
     ap.add_argument("--wrist-camfx", action="store_true", default=True)
@@ -215,14 +246,18 @@ def main():
 
     from stacking.da_obs import DAProcessor
     from stacking.vecenv_shm import SharedVecEnv
-    dap = DAProcessor(dev, px=args.da_px, S=S, trt=args.da_trt, coreml=args.da_coreml)
+    dap = DAProcessor(dev, px=args.da_px, S=S, trt=args.da_trt, coreml=args.da_coreml, wrist_px=args.da_wrist_px,
+                      wrist_S=args.wrist_size)
     venv = SharedVecEnv(args.envs, kw, obs_space, seed=args.seed, groups=args.groups)
     gidx = venv.groups
     G = len(gidx)
     ring = Ring(args.envs, max(64, args.buffer // args.envs), {k: dims[k] for k in STORE})
-    obs = dap(venv.reset([{}] * args.envs))
+    eopts = {"near_start_prob": args.near_start, "in_hand_start_prob": args.hand_start}
+    obs = dap(venv.reset([eopts] * args.envs))
     gobs = [{k: v[idx] for k, v in obs.items()} for idx in gidx]
     buf = TokenBuffer(model, args.envs, dev)
+    rule = None if args.action_stop else StopRule(args.envs)
+    gate = [None] * args.envs
     new_ep = np.ones(args.envs, bool)
     driver = np.zeros(args.envs, bool)
     total = start_steps
@@ -245,12 +280,21 @@ def main():
         model.eval()
         mu = sub.act(ot).clamp(-1, 1).cpu().numpy()
         buf.buf[idx] = sub.buf
+        if rule is not None:
+            rule.reset(np.isin(np.arange(args.envs), idx[new_ep[idx]]))
         a = np.clip(mu + rng.normal(0, args.noise, mu.shape), -1, 1)
+        if rule is not None:                           # build-head stop for the student-driven episodes
+            a, g_ = rule.apply(idx, a, sub.build_probe().cpu().numpy(), o["proprio"])
+            for j, e in enumerate(idx):
+                gate[e] = None if driver[e] else g_[j]
         a = np.where(driver[idx][:, None], o["expert"][:, :5], a).astype(np.float32)
         ring.add(idx, o, new_ep[idx])
         new_ep[idx] = False
         tm["act"] += time.time() - t_
         return a
+
+    def sopts(g):
+        return [dict(eopts, done_gate=gate[e]) for e in gidx[g]] if rule is not None else [eopts] * len(gidx[g])
 
     def finish(g):
         nonlocal total
@@ -270,23 +314,35 @@ def main():
         gobs[g] = nobs
         total += len(idx)
 
+    cur_mtime, cj = None, {}
     while total < args.steps:
+        if (out.parent / f"{args.name}.STOP").exists():   # curriculum controller gave up
+            print("STOP file: ending the run", flush=True)
+            break
         it += 1
+        if args.curriculum and Path(args.curriculum).exists() and Path(args.curriculum).stat().st_mtime != cur_mtime:
+            cur_mtime = Path(args.curriculum).stat().st_mtime
+            try:
+                cj = json.loads(Path(args.curriculum).read_text())
+                eopts["pick_probs"] = cj["pick_probs"]
+                print(f"== curriculum stage {cj.get('stage')} pick_probs {cj['pick_probs']} at {total} steps", flush=True)
+            except Exception as ex:                    # half-written file: try again next iteration
+                print("curriculum read failed:", ex, flush=True)
         t0 = time.time()
         model.eval()
         if G == 1:
             for _ in range(args.rollout):
-                venv.step_async(0, act(0))
+                venv.step_async(0, act(0), sopts(0))
                 finish(0)
         else:
-            venv.step_async(0, act(0))
+            venv.step_async(0, act(0), sopts(0))
             for t in range(args.rollout):
                 if t > 0:
                     finish(1)
-                venv.step_async(1, act(1))
+                venv.step_async(1, act(1), sopts(1))
                 finish(0)
                 if t < args.rollout - 1:
-                    venv.step_async(0, act(0))
+                    venv.step_async(0, act(0), sopts(0))
             finish(1)
         t_roll = time.time() - t0
         model.train()
@@ -294,7 +350,7 @@ def main():
         losses = [train_step(model, opt, ring, args, rng, dev) for _ in range(args.updates)]
         losses = [l for l in losses if l]
         tm["update"] += time.time() - t_u
-        rec = {"it": it, "steps": total, "beta": beta(), "sps": args.rollout * args.envs / (time.time() - t0),
+        rec = {"it": it, "steps": total, "beta": beta(), "cur_stage": (cj.get("stage") if args.curriculum and cur_mtime else None), "sps": args.rollout * args.envs / (time.time() - t0),
                "roll_s": t_roll, **{k: float(np.mean([l[k] for l in losses])) for k in (losses[0] if losses else {})},
                **{"stu_" + k: v for k, v in summarize(list(stud_eps)).items()},
                **{"exp_" + k: v for k, v in summarize(list(exp_eps)).items() if k in ("n", "stop_ok", "complete")},

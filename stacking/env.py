@@ -104,7 +104,8 @@ class StackingEnv(gym.Env):
                  servo: str = "legacy", hist: int = 0, ctrl_i: float = 0.0,
                  grip: str = "absolute", block_steps: int | None = None, expert: bool = False,
                  expert_grasp: bool = False, timeout_penalty: float = 0.0,
-                 calib_dz: float = 0.03, wrist_camfx: bool = False, floor_place_prob: float = 0.0):
+                 calib_dz: float = 0.03, wrist_camfx: bool = False, floor_place_prob: float = 0.0,
+                 wrist_size: int | None = None):
         """wrist_camfx (da mode): real-camera degradations of the wrist RGB (sim_appearance.WristCameraModel).
         viewpoint="wide": every episode samples camera pose(s) from the front-and-above shell in
         randomization_v1.yaml::viewpoint (n_views independent cameras of the same scene, for multi-view
@@ -162,6 +163,7 @@ class StackingEnv(gym.Env):
         cam_cfg = camera_config()
         self.cam_nom = CameraModel.from_config(cam_cfg)
         self.S = cam_cfg["roi"]["policy_size"][0]
+        self.WS = int(wrist_size or self.S)      # wrist input size (da mode only: DAProcessor wrist_S fills it)
         self.vp = self.rcfg.get("viewpoint", {})
         self.R = int(self.vp.get("render_px", 128)) if viewpoint == "wide" else None
         self.model, self.ids = build(self.cam_nom, n_blocks=self.task["block"]["count"],
@@ -214,13 +216,17 @@ class StackingEnv(gym.Env):
         # stage 6 sim-only labels for auxiliary losses (never an actor input): done state (nothing pickable left /
         # tower full), tower level / 6, pickable blocks left / 6, a block in the jaws. Zeros in other stages.
         spaces["build_label"] = gym.spaces.Box(-np.inf, np.inf, (4,), np.float32)
+        # stage 6 sim-only aim label (aux loss): gripper-frame offset x10 to where the expert is going -- target block
+        # centre from the TCP (not holding) or the support top from the held block's bottom (holding) -- [sin, cos] 2*yaw
+        # error, valid, expert closing now, holding
+        spaces["aim_label"] = gym.spaces.Box(-np.inf, np.inf, (8,), np.float32)
         if obs_mode == "depth":
             for k in range(self.n_views):           # depth, cam (view 0, acts) / depth_b, cam_b (view 1, losses)
                 sfx = "" if k == 0 else "_" + chr(ord("a") + k)
                 spaces["depth" + sfx] = gym.spaces.Box(-3, 3, (self.pre.n_channels, self.S, self.S), np.float32)
                 spaces["cam" + sfx] = gym.spaces.Box(-np.inf, np.inf, (17,), np.float32)
             if self.wrist:
-                spaces["wrist"] = gym.spaces.Box(-5, 5, (1, self.S, self.S), np.float32)
+                spaces["wrist"] = gym.spaces.Box(-5, 5, (1, self.WS if self.da else self.S, self.WS if self.da else self.S), np.float32)
                 spaces["wrist_label"] = gym.spaces.Box(-np.inf, np.inf, (10,), np.float32)
             if self.da:
                 for k in range(self.n_views):
@@ -515,7 +521,7 @@ class StackingEnv(gym.Env):
     def _wrist_obs(self) -> np.ndarray:
         if self.da:                                 # wrist input comes from Depth Anything (DAProcessor)
             self.wrist_rgb_last = self._wrist_rgb_obs()
-            return np.zeros((1, self.S, self.S), np.float32)
+            return np.zeros((1, self.WS, self.WS), np.float32)
         z = self._render_wrist()
         inv = 1.0 / np.clip(z, 0.01, 3.0)
         img = normalize(self.wrist_noise(self.wrist_lens(inv)))[None]
@@ -1012,7 +1018,20 @@ class StackingEnv(gym.Env):
         d.ctrl[:5], d.ctrl[5] = qh, self.grip_open_rad
         self.in_hand = None
         if self.stage == 6:
-            pass                                       # build episodes start empty-handed at home
+            # build episodes start at home, except the grasp-focused starts (randomization build.near_start_prob /
+            # in_hand_start_prob, or options): gripper hovering just off a pickable block, or one already in the jaws
+            B6 = self.rcfg["build"]
+            p_near = opts.get("near_start_prob", B6.get("near_start_prob", {}).get("value", 0.0))
+            p_hand = opts.get("in_hand_start_prob", B6.get("in_hand_start_prob", {}).get("value", 0.0))
+            if p_near or p_hand:
+                mujoco.mj_kinematics(m, d)             # block poses of the new scene (xpos is stale until then)
+            picks = [i for i in self.free_idx if self.pickable(i, strips=True)] if (p_near or p_hand) else []
+            if picks and len(self.stack) < self.task["build"]["max_tower"]:
+                u = self.rng.random()
+                if u < p_hand:
+                    self._start_in_hand(picks[0], top, False)
+                elif u < p_hand + p_near:
+                    self._start_near_block(picks[int(self.rng.integers(len(picks)))])
         elif self.stage >= 2 and free_idx and not self._no_in_hand and self._rev_r is not None \
                 and self.rng.random() < self._rev_p:
             self._start_in_hand(free_idx[0], top, "reverse")
@@ -1088,7 +1107,13 @@ class StackingEnv(gym.Env):
         g = lambda k: int(sample(B[k], self.rng))
         n_pre = int(opts["n_pre"]) if opts.get("n_pre") is not None else (g("prebuilt_levels") if sc else 0)
         n_pre = min(n_pre, T["max_tower"])
-        n_pick = int(opts["n_pick"]) if opts.get("n_pick") is not None else g("pickable_blocks")
+        if opts.get("n_pick") is not None:
+            n_pick = int(opts["n_pick"])
+        elif opts.get("pick_probs") is not None:      # curriculum: P(n_pick = 0, 1, 2, ...)
+            pp = np.asarray(opts["pick_probs"], float)
+            n_pick = int(self.rng.choice(len(pp), p=pp / pp.sum()))
+        else:
+            n_pick = g("pickable_blocks")
         n_pick = max(0, min(n_pick, T["max_tower"] - n_pre))
         kinds = opts.get("unpick_kinds")
         if kinds is None:
@@ -1328,6 +1353,22 @@ class StackingEnv(gym.Env):
         if pile_extras:
             self._drop_piles(free_idx, poses, pile_extras)
         return top
+
+    def _start_near_block(self, i):
+        """Stage 6 grasp-focused start: TCP 0-2.5 cm (xy) off block i, 1.5-4 cm above its top, yaw within 30 deg of
+        the block's, jaws open."""
+        p, y, _ = self._block_state(i)
+        r, ang = 0.025 * np.sqrt(self.rng.random()), self.rng.uniform(0, 2 * np.pi)
+        tcp = np.array([p[0] + r * np.cos(ang), p[1] + r * np.sin(ang), p[2] + self.bsize[i][2] / 2 + self.rng.uniform(0.015, 0.04)])
+        yaw = y + self.rng.uniform(-0.5, 0.5)
+        for yy in (yaw, yaw + np.pi, yaw - np.pi):
+            q, err = self.kin_true.ik(tcp, yy, self._home(), iters=100)
+            if err < 0.003 and np.all(q >= self.kin_true.lo[:5] + 0.05) and np.all(q <= self.kin_true.hi[:5] - 0.05):
+                d, ids = self.data, self.ids
+                d.qpos[ids.qadr_arm[:5]] = q
+                d.ctrl[:5] = q
+                return True
+        return False
 
     def _start_in_hand(self, i, top, near):
         """Physically consistent in-hand start: block between the pads with offset/rotation, jaws closed."""
@@ -1709,6 +1750,8 @@ class StackingEnv(gym.Env):
         # while parked (2026-12-02); staying inside the 2.5 cm ball for 1.5 s already means holding
         at_home = (np.linalg.norm(tcp[:2] - home[:2]) < tb["home_tol_m"] and abs(tcp[2] - home[2]) < tb["home_tol_m"]
                    and self.ctrl.grip_frac > 0.5 and held is None and self.pending is None)
+        if getattr(self, "done_gate", None) is False:   # eval stop rule: the done state counts only once it fired
+            at_home = False
         self.home_count = self.home_count + 1 if at_home else 0
         if self.home_count < tb["done_hold_steps"]:
             return 0.0
@@ -1906,6 +1949,28 @@ class StackingEnv(gym.Env):
             a = self.expert.act()
             valid = float(self.expert.phase in self.expert_phases)
             obs["expert"] = np.append(a, valid).astype(np.float32)
+        al = np.zeros(8, np.float32)
+        if self.stage == 6:
+            touch, _, _ = self._contacts()
+            held = self._held_block(touch)
+            gb = self.ids.gripper_body
+            Rg = self.data.xmat[gb].reshape(3, 3)
+            gyaw = self.kin_true.raw_yaw(self.kin_true.fk(self.data.qpos[self.ids.qadr_arm[:5]])[1])
+            if held is not None:
+                p, y, _ = self._block_state(held)
+                top, sy = self._support_top()
+                v, dy = top - (p - np.array([0, 0, self.bsize[held][2] / 2])), sy - y
+            else:
+                t_ = self.grasp_target(tcp, touch)
+                if t_ is not None:
+                    p, y, _ = self._block_state(t_)
+                    v, dy = p - tcp, y - gyaw
+            if held is not None or t_ is not None:
+                al[:3] = np.clip(Rg.T @ v * 10, -3, 3)
+                al[3:6] = [np.sin(2 * dy), np.cos(2 * dy), 1.0]
+            al[6] = float(self.expert is not None and self.expert.phase == "close")
+            al[7] = float(held is not None)
+        obs["aim_label"] = al
         return obs
 
     def _safe_obs(self):

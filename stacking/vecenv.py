@@ -24,6 +24,8 @@ def _worker(remote, kwargs, seed):
                 remote.send(obs)
             elif cmd == "step":
                 action, opts = data
+                if opts and "done_gate" in opts:      # build stop rule (temporal.StopRule): per-step gate
+                    env.done_gate = opts["done_gate"]
                 obs, r, term, trunc, info = env.step(action)
                 out = {"terminated": term, "truncated": trunc}
                 if term or trunc:

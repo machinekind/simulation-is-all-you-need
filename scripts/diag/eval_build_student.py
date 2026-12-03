@@ -19,7 +19,7 @@ import torch
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from stacking import ROOT  # noqa: E402
-from stacking.temporal import TemporalStudent, TokenBuffer  # noqa: E402
+from stacking.temporal import StopRule, TemporalStudent, TokenBuffer  # noqa: E402
 from build_dagger import ACT_KEYS, episode_record  # noqa: E402
 from eval_build import summarize  # noqa: E402  (same directory)
 
@@ -34,6 +34,11 @@ def main():
     ap.add_argument("--seed", type=int, default=321)
     ap.add_argument("--da-px", type=int, default=196)
     ap.add_argument("--out", default=None)
+    ap.add_argument("--stop-clf", default=None, help="StopClassifier checkpoint (scripts/stop_classifier.py): it gives p(done) "
+                    "for the StopRule instead of the build head (holding still from the build head)")
+    ap.add_argument("--stop-thr", type=float, default=None, help="p(done) threshold for --stop-clf (default: its calibrated one)")
+    ap.add_argument("--action-stop", action="store_true",
+                    help="old behaviour: the action head decides when to stop (default: build-head StopRule)")
     args = ap.parse_args()
     dev = "cuda" if torch.cuda.is_available() else ("mps" if torch.backends.mps.is_available() else "cpu")
     ck = torch.load(ROOT / args.ckpt, map_location="cpu", weights_only=False)
@@ -46,7 +51,15 @@ def main():
     from stacking.env import StackingEnv
     from stacking.vecenv_shm import SharedVecEnv
     probe = StackingEnv(**kw, seed=0)
-    dap = DAProcessor(dev, px=args.da_px, S=probe.S)
+    clf = None
+    if args.stop_clf:
+        from stop_classifier import StopBuffer, StopClassifier
+        cc = torch.load(ROOT / args.stop_clf, map_location="cpu", weights_only=False)
+        clf = StopClassifier({k: tuple(v) for k, v in cc["dims"].items()}).to(dev).eval()
+        clf.load_state_dict(cc["model"])
+        clf_thr = args.stop_thr if args.stop_thr is not None else cc["threshold"]
+    a_ = ck.get("args", {})
+    dap = DAProcessor(dev, px=args.da_px, S=probe.S, wrist_px=a_.get("da_wrist_px"), wrist_S=a_.get("wrist_size"))
     venv = SharedVecEnv(args.envs, kw, probe.observation_space, seed=args.seed, groups=1)
     del probe
     t0 = time.time()
@@ -55,10 +68,19 @@ def main():
         opts = [{"n_pick": c, "n_pre": None if args.n_pre < 0 else args.n_pre}] * args.envs
         obs = dap(venv.reset(opts))
         buf = TokenBuffer(model, args.envs, dev)
+        rule = None if args.action_stop else StopRule(args.envs, p_done=clf_thr if clf is not None else 0.5)
+        cbuf = StopBuffer(clf, args.envs, dev) if clf is not None else None
         got = []
         while len(got) < args.episodes:
             a = buf.act({k: torch.as_tensor(obs[k], device=dev).float() for k in ACT_KEYS}).clamp(-1, 1).cpu().numpy()
-            venv.step_async(0, a.astype(np.float32), opts)
+            sopts = opts
+            if rule is not None:
+                probe = buf.build_probe().cpu().numpy()
+                if cbuf is not None:
+                    probe[:, 0] = cbuf.prob({k: torch.as_tensor(obs[k], device=dev).float() for k in ACT_KEYS}).cpu().numpy()
+                a, gate = rule(a, probe, obs["proprio"])
+                sopts = [dict(o_, done_gate=g) for o_, g in zip(opts, gate)]
+            venv.step_async(0, a.astype(np.float32), sopts)
             obs, _, infos = venv.step_wait(0)
             obs = dap(obs)
             done = np.array(["episode" in i for i in infos])
@@ -66,6 +88,10 @@ def main():
                 if "episode" in inf and len(got) < args.episodes:
                     got.append(episode_record(inf["episode"]))
             buf.reset(done)
+            if rule is not None:
+                rule.reset(done)
+            if cbuf is not None:
+                cbuf.reset(done)
         for e in got:
             res[e["n_pick"]].append(e)
         print("asked", c, json.dumps({k: (round(v, 3) if isinstance(v, float) else v) for k, v in summarize(got).items()}), flush=True)
@@ -73,7 +99,7 @@ def main():
     allep = [e for v in res.values() for e in v]
     for k in sorted(res):
         print("count", k, json.dumps({kk: (round(v, 3) if isinstance(v, float) else v) for kk, v in summarize(res[k]).items()}))
-    out = {"driver": "student", "ckpt": args.ckpt, "steps": ck.get("steps"), "per_count": {k: summarize(v) for k, v in sorted(res.items())},
+    out = {"driver": "student", "stop": "action" if args.action_stop else ("classifier_rule" if args.stop_clf else "build_head_rule"), "ckpt": args.ckpt, "steps": ck.get("steps"), "per_count": {k: summarize(v) for k, v in sorted(res.items())},
            "all": summarize(allep), "minutes": (time.time() - t0) / 60}
     print("all", json.dumps({k: (round(v, 3) if isinstance(v, float) else v) for k, v in out["all"].items()}))
     if args.out:

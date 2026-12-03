@@ -27,7 +27,8 @@ STD = torch.tensor([0.229, 0.224, 0.225]).view(1, 3, 1, 1)
 
 class DAProcessor:
     def __init__(self, device: str | None = None, px: int = 266, model: str = "small", S: int = 96,
-                 wrist_px: int | None = None, compile: bool = False, trt: bool = False, coreml: bool = False):
+                 wrist_px: int | None = None, compile: bool = False, trt: bool = False, coreml: bool = False,
+                 wrist_S: int | None = None):
         from transformers import AutoModelForDepthEstimation
         self.dev = device or ("cuda" if torch.cuda.is_available() else ("mps" if torch.backends.mps.is_available() else "cpu"))
         self.half = self.dev in ("cuda", "mps")
@@ -53,6 +54,7 @@ class DAProcessor:
         for p in self.net.parameters():
             p.requires_grad_(False)                     # frozen: the same function in sim and on the robot
         self.px, self.S = px, S
+        self.wrist_S = wrist_S or S         # wrist output size (build experiments: finer than the Kinect's S)
         self.wrist_px = wrist_px or px      # wrist: higher resolution (thin white jaws vanish at low resolution)
         self.mean, self.std = MEAN.to(self.dev), STD.to(self.dev)
         # TensorRT (training box only): fp16 engines for the recurring static batch shapes, 1.45x faster than eager
@@ -127,7 +129,7 @@ class DAProcessor:
             return None
 
     @torch.no_grad()
-    def rel_inv(self, rgb: np.ndarray, chunk: int = 64, px: int | None = None) -> torch.Tensor:
+    def rel_inv(self, rgb: np.ndarray, chunk: int = 64, px: int | None = None, out: int | None = None) -> torch.Tensor:
         """(N, 3, H, W) uint8 -> (N, S, S) float32 relative inverse depth (larger = nearer), on device."""
         outs = []
         chunk = max(chunk, len(rgb)) if self.dev == "cuda" else chunk     # one fixed-shape batch on CUDA
@@ -140,7 +142,8 @@ class DAProcessor:
                 x = x.half()
             x = x.contiguous(memory_format=torch.channels_last)
             d = self._run(x).float()                                       # (n, px, px)
-            outs.append(F.interpolate(d[:, None], (self.S, self.S), mode="bilinear", align_corners=False,
+            o_ = out or self.S
+            outs.append(F.interpolate(d[:, None], (o_, o_), mode="bilinear", align_corners=False,
                                       antialias=True)[:, 0])
         return torch.cat(outs)
 
@@ -189,7 +192,7 @@ class DAProcessor:
     def __call__(self, obs: dict) -> dict:
         """Batched obs dict (numpy) -> same dict with wrist / filled depth, RGB keys removed."""
         if "wrist_rgb" in obs:
-            obs["wrist"] = self.normalize(self.rel_inv(obs.pop("wrist_rgb"), px=self.wrist_px))[:, None].cpu().numpy().astype(np.float32)
+            obs["wrist"] = self.normalize(self.rel_inv(obs.pop("wrist_rgb"), px=self.wrist_px, out=self.wrist_S))[:, None].cpu().numpy().astype(np.float32)
         keys = [k for k in obs if k.startswith("kinect_rgb")]
         if keys:                                        # every Kinect view in ONE batched forward pass
             n = len(obs[keys[0]])

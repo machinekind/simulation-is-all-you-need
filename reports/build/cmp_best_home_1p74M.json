@@ -1,0 +1,56 @@
+{
+ "driver": "student",
+ "ckpt": "runs/mac_build_s0/best_home_1p74M.pt",
+ "steps": 1747200,
+ "per_count": {
+  "0": {
+   "n": 16,
+   "stop_ok": 0.8125,
+   "complete": 0.8125,
+   "premature": 0.0,
+   "timeout": 0.1875,
+   "collapse": 0.0,
+   "stacked": 0.0,
+   "n_pick": 0.0,
+   "aligned_of_placed": null,
+   "steps": 75.125
+  },
+  "1": {
+   "n": 16,
+   "stop_ok": 0.125,
+   "complete": 0.0625,
+   "premature": 0.25,
+   "timeout": 0.625,
+   "collapse": 0.0,
+   "stacked": 0.3125,
+   "n_pick": 1.0,
+   "aligned_of_placed": 0.4,
+   "steps": 338.0
+  },
+  "2": {
+   "n": 16,
+   "stop_ok": 0.0625,
+   "complete": 0.0625,
+   "premature": 0.3125,
+   "timeout": 0.625,
+   "collapse": 0.0,
+   "stacked": 0.5625,
+   "n_pick": 2.0,
+   "aligned_of_placed": 0.6666666666666666,
+   "steps": 581.75
+  }
+ },
+ "all": {
+  "n": 48,
+  "stop_ok": 0.3333333333333333,
+  "complete": 0.3125,
+  "premature": 0.1875,
+  "timeout": 0.4791666666666667,
+  "collapse": 0.0,
+  "stacked": 0.2916666666666667,
+  "n_pick": 1.0,
+  "aligned_of_placed": 0.5714285714285714,
+  "steps": 331.625
+ },
+ "minutes": 8.651227418581644
+}
