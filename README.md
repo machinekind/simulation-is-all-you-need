@@ -16,9 +16,8 @@ It has built 3-block towers on its own, starting from a messy table. Alongside t
 </p>
 
 <p align="center">
-  <img src="reports/tower_3blocks_kinect.jpg" width="420" alt="The real SO-101 arm next to a 3-block tower it built">
-  <img src="reports/tower_3blocks_wrist.png" width="300" alt="The same tower seen from the wrist camera"><br>
-  <em>The finished 3-block tower, from the side and from the wrist camera.</em>
+  <img src="docs/media/student_sim_1block.gif" width="720" alt="Simulated SO-101: the camera-only student stacks one block, goes home and stops by itself"><br>
+  <em>Sim, 2x speed: the learned student, which sees no block positions, stacks one block and decides on its own that it is done.</em>
 </p>
 
 ## Status
@@ -100,11 +99,6 @@ flowchart LR
 ```
 
 ### Inside the student
-
-<p align="center">
-  <img src="docs/media/student_sim_1block.gif" width="480" alt="Simulated SO-101: the camera-only student stacks one block, goes home and stops by itself"><br>
-  <em>Sim, 2x speed: the learned student, which sees no block positions, stacks one block and decides on its own that it is done.</em>
-</p>
 
 The student gets **no block positions, no tower level and no task state**. It sees only:
 - the Kinect depth crop;
