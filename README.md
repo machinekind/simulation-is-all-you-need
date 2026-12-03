@@ -1,59 +1,32 @@
 # simulation-is-all-you-need
 
-An **SO-101 robot arm that stacks wooden blocks**: a 3D-printed hobby arm, a Kinect v2, a wrist camera and a Mac.
+An **SO-101 robot arm that stacks wooden blocks** into a tower. The rig is a 3D-printed hobby arm, a Kinect v2 depth camera, a wrist camera and a Mac.
 
-**On the real arm, it already builds towers.** A scripted teacher surveys the table with the wrist camera, then for each block it:
-1. picks the block;
-2. carries it to the tower;
-3. lowers it on top with the yaw aligned;
-4. squeezes the top two layers flush.
-
-It has built 3-block towers on its own, starting from a messy table. Alongside that, we train a **camera-only learned student** in a MuJoCo simulation of the same rig to do the whole job without any scripted perception. The student is sim-only so far.
+There are two ways the arm builds a tower:
+- a **scripted teacher** that finds blocks with a wrist-camera survey. It already builds towers on the real arm.
+- a **learned student**, trained in a MuJoCo simulation of the same rig, that works from camera images alone. It is meant to replace the teacher's hand-written perception, and so far it runs in simulation only.
 
 <p align="center">
   <img src="docs/media/real_tower_place_block3.gif" width="720" alt="Real SO-101 placing the third block on a tower: Kinect view on the left, wrist camera on the right"><br>
-  <em>Real arm, 2x speed: block 3 goes on the tower, then the jaws squeeze the layers flush. Kinect view on the left, wrist camera on the right. Scripted wrist-camera teacher, no learned policy.</em>
+  <em>Real arm, scripted teacher (2x speed): block 3 goes on the tower, then the jaws squeeze the layers flush. Kinect view on the left, wrist camera on the right.</em>
 </p>
 
 <p align="center">
   <img src="docs/media/student_sim_1block.gif" width="720" alt="Simulated SO-101: the camera-only student stacks one block, goes home and stops by itself"><br>
-  <em>Sim, 2x speed: the learned student, which sees no block positions, stacks one block and decides on its own that it is done.</em>
+  <em>Simulation, learned student (2x speed): it sees no block positions, stacks one block and decides on its own that it is done.</em>
 </p>
 
-## Status
+## Teacher and student
 
-| Piece | Where it stands |
-|---|---|
-| **Real-arm tower (scripted wrist-camera teacher)** | **Works: 3-block towers built from a messy table.** It uses [`scripts/scripted_tower.py`](scripts/scripted_tower.py). It handles blocks on their edge, tangles and touching blocks, and re-measures the tower after each placement. It stopped at 3 only because no more blocks were left in reach. |
-| Simulation of the rig (arm, blocks, Kinect, wrist camera, randomisation) | Works. It is used for all training. |
-| Scripted expert (privileged, sim only) | 90–100 % complete on 0–2-block scenes, 84 % on 3 blocks, 65 % on 4 blocks. Correct stop 96 %. |
-| Learned camera-only student | **Sim only so far.** From the home pose: empty table ~80–90 % correct stop, **1-block scenes ~25 % complete**, 2+ blocks rarely complete. See [`docs/BUILD_STUDENT.md`](docs/BUILD_STUDENT.md). |
-| Learned student on the real arm | **Not tried yet.** First it has to finish 1-block scenes reliably in sim. |
+| | Scripted teacher | Learned student |
+|---|---|---|
+| **Runs on** | The real arm | Simulation (not on the real arm yet) |
+| **Finds blocks by** | A wrist-camera survey: wood-colour segmentation, then block poses in robot coordinates | Nothing explicit. Kinect depth, wrist-camera depth and joint history go straight into a network. |
+| **Decides what to do by** | Hand-written pick → carry → place → squeeze steps | A policy trained with DAgger on a privileged sim expert's actions |
+| **Result so far** | **3-block towers from a messy table.** It stopped at 3 because no more blocks were left in reach. | From home: **~25 % of 1-block scenes completed**, ~80–90 % correct stops on an empty table, 2+ blocks rarely completed |
+| **Code** | [`scripts/scripted_tower.py`](scripts/scripted_tower.py) | [`stacking/temporal.py`](stacking/temporal.py), [`scripts/build_dagger.py`](scripts/build_dagger.py) |
 
-The teacher is hand-coded perception and motion, not a learned policy. The learned student's goal is to replace it with a policy that runs from camera pixels alone.
-
-## The real-arm tower teacher
-
-[`scripts/scripted_tower.py`](scripts/scripted_tower.py) with [`stacking/wrist_locate.py`](stacking/wrist_locate.py). All motion goes through the `stacking/hw.py` safety wrapper.
-
-```mermaid
-flowchart LR
-  cal["Kinect self-calibration<br/>table plane + moving-arm ICP<br/>(re-solved if the camera moved)"] --> survey
-  survey["Wrist-camera survey<br/>arm sweeps poses; wood-colour<br/>segmentation, CAD jaw mask,<br/>split touching blocks"] --> pick["Pick the nearest flat block<br/>refine with the camera turned 90°,<br/>top-down grasp across the block"]
-  pick --> touch{"Touch test:<br/>block on its edge?"}
-  touch -- "yes" --> topple["Topple / flatten sweep"] --> survey
-  touch -- "no" --> carry["Lift and carry to the tower"]
-  carry --> place["Lower onto the MEASURED top block,<br/>yaw aligned, release"]
-  place --> squeeze["Squeeze: open jaws span the top two<br/>layers, close, open → flush"]
-  squeeze --> check["Re-measure the tower height"]
-  check -- "next level" --> survey
-  check -- "tower failed" --> undo["Take the remains apart, restart<br/>(run_scripted_tower.sh)"]
-```
-
-Lessons that made it work:
-- **Wrist camera over Kinect for block positions.** The Kinect's camera-to-robot transform kept drifting because the camera got bumped, and daylight washes out table depth near the window.
-- **Place on the measured top block**, not on the nominal tower spot.
-- **The squeeze step** gives mechanical alignment across the block width and in yaw. It is what made 3-high towers come out flush.
+Next goal: the student finishes 1-block scenes reliably in simulation, then it gets its first trial on the real arm.
 
 ## How it fits together
 
@@ -72,9 +45,9 @@ flowchart LR
     kin --> da
   end
 
-  expert["Scripted expert<br/>expert.py<br/>(privileged: true block poses,<br/>Markov, sim only)"]
+  expert["Sim expert<br/>expert.py<br/>(privileged: true block poses,<br/>Markov, sim only)"]
   dagger["DAgger trainer<br/>scripts/build_dagger.py<br/>expert labels every visited state,<br/>β-mixed rollouts, ring buffer"]
-  student["Camera-only student<br/>temporal.py · TemporalStudent<br/>(no block positions)"]
+  student["Learned student<br/>temporal.py · TemporalStudent<br/>(no block positions)"]
   evals["Sim evals<br/>scripts/diag/eval_build*.py<br/>reports/build/*.json<br/>W&B: scripts/wandb_sync.py"]
 
   SIM -- "privileged state" --> expert
@@ -86,19 +59,44 @@ flowchart LR
 
   subgraph REAL["Real rig (macOS)"]
     direction TB
-    arm["SO-101 follower<br/>LeRobot 0.7 · STS3215 servos<br/>stacking/hw.py safety wrapper"]
-    kinect["Kinect v2<br/>libfreenect2 + own pybind11 binding<br/>lerobot_camera_kinect2/"]
-    wcam["Wrist cam 'USB HD Camera'<br/>scripts/wristcam_server.py"]
-    selfcal["Self-calibration<br/>kinect_selfcal.py<br/>table plane + moving-arm ICP"]
-    tower["Scripted tower (hand-coded)<br/>scripts/scripted_tower.py<br/>✔ 3 blocks"]
-    kinect --> selfcal --> arm
-    wcam --> tower --> arm
+    kinect["Kinect v2<br/>libfreenect2 + own pybind11 binding"]
+    selfcal["Self-calibration<br/>kinect_selfcal.py"]
+    wcam["Wrist cam 'USB HD Camera'<br/>wristcam_server.py"]
+    teacher["Scripted teacher<br/>scripted_tower.py<br/>wrist survey → pick → place → squeeze"]
+    arm["SO-101 follower<br/>LeRobot 0.7 · hw.py safety wrapper"]
+    kinect --> selfcal --> teacher
+    wcam --> teacher --> arm
   end
 
-  evals -. "when 1-block sim is reliable<br/>(not yet)" .-> REAL
+  evals -. "once 1-block scenes are reliable<br/>(not yet)" .-> arm
 ```
 
-### Inside the student
+The two sides share the arm model, the controller ([`stacking/control.py`](stacking/control.py)) and the camera geometry. In the sim, the scripted **expert** reads true block poses. On the real arm, the scripted **teacher** has to find the blocks with its camera first.
+
+## The scripted teacher (real arm)
+
+All its motion goes through the [`stacking/hw.py`](stacking/hw.py) safety wrapper. Block finding lives in [`stacking/wrist_locate.py`](stacking/wrist_locate.py).
+
+```mermaid
+flowchart LR
+  cal["Kinect self-calibration<br/>table plane + moving-arm ICP<br/>(re-solved if the camera moved)"] --> survey
+  survey["Wrist-camera survey<br/>arm sweeps poses; wood-colour<br/>segmentation, CAD jaw mask,<br/>split touching blocks"] --> pick["Pick the nearest flat block<br/>refine with the camera turned 90°,<br/>top-down grasp across the block"]
+  pick --> touch{"Touch test:<br/>block on its edge?"}
+  touch -- "yes" --> topple["Topple / flatten sweep"] --> survey
+  touch -- "no" --> carry["Lift and carry to the tower"]
+  carry --> place["Lower onto the MEASURED top block,<br/>yaw aligned, release"]
+  place --> squeeze["Squeeze: open jaws span the top two<br/>layers, close, open → flush"]
+  squeeze --> check["Re-measure the tower height"]
+  check -- "next level" --> survey
+  check -- "tower failed" --> undo["Take the remains apart, restart<br/>(run_scripted_tower.sh)"]
+```
+
+Lessons that made it work:
+- **Use the wrist camera, not the Kinect, for block positions.** The Kinect-to-robot transform kept drifting because the camera got bumped, and daylight washes out table depth near the window. The Kinect is still used to check the calibration at start-up.
+- **Place on the measured top block**, not on the nominal tower spot.
+- **The squeeze step** gives mechanical alignment across the block width and in yaw. It is what made 3-high towers come out flush.
+
+## The learned student (simulation)
 
 The student gets **no block positions, no tower level and no task state**. It sees only:
 - the Kinect depth crop;
@@ -106,7 +104,7 @@ The student gets **no block positions, no tower level and no task state**. It se
 - joint angles plus its previous action;
 - what it knows about its own camera.
 
-It has to see what is left to stack, and it decides by itself when to go home and stop.
+It has to see what is left to stack, and it decides by itself when to go home and stop. It learns by DAgger: the sim expert labels every state the student visits.
 
 ```mermaid
 flowchart TB
@@ -128,9 +126,9 @@ flowchart TB
   act --> ctl["Cartesian controller<br/>stacking/control.py → IK → joint goals"]
 ```
 
-The aux heads train on sim-only labels and are thrown away at deployment, except the build head, which feeds the stop decision. A **block-count curriculum** ([`scripts/diag/build_curriculum.py`](scripts/diag/build_curriculum.py)) and a **dedicated stop classifier** ([`scripts/stop_classifier.py`](scripts/stop_classifier.py)) are the current experiments against the plateau.
+The aux heads train on sim-only labels and are thrown away at deployment, except the build head, which feeds the stop decision.
 
-## Key results (sim)
+### Results
 
 From-home evaluation: the student drives and nothing is injected. "Complete" means every pickable block ended up in the tower **and** the student stopped correctly. There are 12–16 episodes per cell, so each number is about ±12 %.
 
@@ -143,7 +141,9 @@ From-home evaluation: the student drives and nothing is injected. "Complete" mea
 | Curriculum run (vast) at 2.077M | — | 25 % | — | — |
 | Scripted expert, same scenes | 100 % | 96 % | 98 % | — |
 
-The changes that moved these numbers, in order, were:
+The sim expert's full numbers: 90–100 % complete on 0–2-block scenes, 84 % on 3 blocks, 65 % on 4 blocks, and 96 % correct stops.
+
+The changes that moved the student's numbers, in order, were:
 1. More gradient updates per step.
 2. A done state with no joint-speed test.
 3. Expert tolerances that a camera policy can actually meet.
@@ -151,7 +151,7 @@ The changes that moved these numbers, in order, were:
 5. The aim head.
 6. A wider descent gate.
 
-The main bottleneck is **millimetre placement from cameras**: the aim head's median error near a block is still about 10 mm. Full log: [`docs/BUILD_STUDENT.md`](docs/BUILD_STUDENT.md), [`reports/overnight_2026-12-03.md`](reports/overnight_2026-12-03.md).
+The main bottleneck is **millimetre placement from cameras**: the aim head's median error near a block is still about 10 mm. Two experiments are now running against this plateau: a **block-count curriculum** ([`scripts/diag/build_curriculum.py`](scripts/diag/build_curriculum.py)) and a **dedicated stop classifier** ([`scripts/stop_classifier.py`](scripts/stop_classifier.py)). Full log: [`docs/BUILD_STUDENT.md`](docs/BUILD_STUDENT.md), [`reports/overnight_2026-12-03.md`](reports/overnight_2026-12-03.md).
 
 ## Setup
 
@@ -205,7 +205,7 @@ Older pipelines are still here: PPO with an asymmetric critic in `scripts/train.
 .venv/bin/python scripts/calib_gui.py         # camera setup on :8643 (live depth, workspace crop)
 .venv/bin/python scripts/wristcam_server.py   # wrist cam on :8650; run it from Terminal.app (camera permission)
 
-# hand-coded wrist-camera tower (self-calibrates the Kinect at start)
+# scripted teacher: build a tower (self-calibrates the Kinect at start)
 .venv/bin/python scripts/scripted_tower.py --scan-only
 .venv/bin/python scripts/scripted_tower.py --levels 3
 LEVELS=4 scripts/run_scripted_tower.sh        # retries from level 0 on a failed tower
