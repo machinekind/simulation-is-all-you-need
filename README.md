@@ -3,8 +3,8 @@
 **A 3D-printed hobby arm builds a 3-block wooden tower out of a messy table.** It finds every block with **one cheap RGB wrist camera**. There is no depth sensor on the wrist, no markers, and no calibrated overhead camera doing the work. The only other sensor is a decade-old Kinect v2 that gets bumped between runs, and the arm re-calibrates against it every time it starts.
 
 <p align="center">
-  <img src="docs/media/tower_3blocks_hero.gif" width="560" alt="Real SO-101 building a 3-block tower: surveys fast-forwarded and tagged, pick, place and squeeze at 8x, Kinect view left, wrist camera right"><br>
-  <em>Real arm, nothing staged: one complete run, time-compressed. It opens on the raw Kinect depth used for self-calibration (black = no data). <b>SURVEY</b> = the arm sweeps its wrist camera over the table, and the wrist pane shows what it found, painted green (6x). Picks and placements play at 8x; misses and retries at 40x. Higher-quality version: <a href="docs/media/tower_3blocks_hero.mp4">tower_3blocks_hero.mp4</a>.</em>
+  <img src="docs/media/tower_3blocks_hero.gif" width="560" alt="Real SO-101 building a 3-block tower: Kinect and wrist camera on top, their depth views below; surveys fast-forwarded and tagged, pick, place and squeeze at 8x"><br>
+  <em>Real arm, nothing staged: one complete run, time-compressed. Top: Kinect v2 colour | wrist camera. Bottom: raw Kinect depth (black = no data; the run saved it only during self-calibration, so its last frame is held) | wrist depth from Depth Anything V2, computed afterwards for viewing only, since the builder itself is colour-only. <b>SURVEY</b> = the arm sweeps its wrist camera over the table, and the wrist pane shows what it found, painted green (6x). Picks and placements play at 8x; misses and retries at 40x. Higher-quality version: <a href="docs/media/tower_3blocks_hero.mp4">tower_3blocks_hero.mp4</a>.</em>
 </p>
 
 ## What it does
