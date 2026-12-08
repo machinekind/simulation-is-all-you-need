@@ -48,3 +48,4 @@ reports/IMG_*.jpg
 reports/known_good_block_spot.jpg
 reports/loc_test/plate_saturation.png
 reports/loc_test/real_overview.png
+!docs/media/*.mp4
