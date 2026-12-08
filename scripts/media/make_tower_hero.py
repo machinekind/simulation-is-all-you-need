@@ -1,11 +1,13 @@
-"""Hero clip of the real 4-block tower (2026-12-03): two scripted_tower.py run recordings cut into one build.
+"""Hero clip of the real 3-block tower (2026-12-03): one scripted_tower.py run recording, time-compressed.
+
+The continued run (RUN_B) placed a 4th block, but the wrist camera cable pulled it off the tower, so it is left out.
 
 Surveys, retries and self-calibration are fast-forwarded and tagged; grasp -> place -> squeeze plays slower; a tower
 counter ticks up after each placement. Segment times are wall-clock seconds from the first video frame, read off the
 burned-in clock and the timestamps of the run's saved survey / refine snapshots (data/hw_eval/scripted_tower/<run>/).
 
-  python scripts/media/make_tower_hero.py --profile gif     # docs/media/tower_4blocks_hero.gif (README opener)
-  python scripts/media/make_tower_hero.py --profile social  # docs/media/tower_4blocks_hero.mp4 (slower, 1080 wide)
+  python scripts/media/make_tower_hero.py --profile gif     # docs/media/tower_3blocks_hero.gif (README opener)
+  python scripts/media/make_tower_hero.py --profile social  # docs/media/tower_3blocks_hero.mp4 (slower, 1080 wide)
 """
 import argparse
 import shutil
@@ -23,7 +25,7 @@ FONT = "/System/Library/Fonts/Supplemental/Arial Bold.ttf"
 FFMPEG = shutil.which("ffmpeg") or "/opt/homebrew/bin/ffmpeg"
 
 # run id -> (recorded frames per wall-clock second). The recorder aimed at 5 fps but ran a little slower.
-RUN_A, RUN_B = "20261203_231423", "20261203_232048"     # blocks 1-3 (10 tries) | block 4 (continued run, 4 tries)
+RUN_A, RUN_B = "20261203_231423", "20261203_232048"     # blocks 1-3 (10 tries) | block 4 (placed, then the cable pulled it off)
 FPW = {RUN_A: 1270 / 259, RUN_B: 659 / 133}
 
 # (run, wall start s, wall end s, kind, label, tower height after the segment)
@@ -41,13 +43,8 @@ SEGS = [
     (RUN_A, 212, 220, "sweep", "FLATTEN SWEEP", 2),
     (RUN_A, 220, 233, "survey", "SURVEY", 2),
     (RUN_A, 233, 259, "place", "PICK - PLACE - SQUEEZE", 3),
-    (RUN_B, 2, 16, "survey", "SURVEY", 3),
-    (RUN_B, 16, 52, "retry", "MISSED - RETRY", 3),
-    (RUN_B, 52, 66, "survey", "SURVEY", 3),
-    (RUN_B, 66, 74, "retry", "NO SAFE GRASP - RETRY", 3),
-    (RUN_B, 74, 88, "survey", "SURVEY", 3),
-    (RUN_B, 88, 132, "place", "PICK - PLACE - SQUEEZE", 4),
 ]
+TOTAL = SEGS[-1][-1]
 STYLE = {  # tag colour (RGB)
     "survey": (255, 184, 28), "place": (80, 220, 120), "retry": (170, 170, 170), "cal": (110, 170, 255),
     "sweep": (255, 120, 90),
@@ -99,7 +96,7 @@ def overlay(img, kw, seg, speed, height, H):
     tag = f"{label}   {speed}x" if speed > 1 else label
     pill(d, (kw + m * 2, m * 2), tag, big, STYLE[kind] + (255,))
     # tower counter
-    pill(d, (m * 2, m * 2), f"TOWER {height}/4", big, (255, 255, 255, 255))
+    pill(d, (m * 2, m * 2), f"TOWER {height}/{TOTAL}", big, (255, 255, 255, 255))
     # pane captions
     pill(d, (m * 2, H - m * 2 - small.size), "Kinect v2 (colour)", small, (220, 220, 220, 255))
     pill(d, (kw + m * 2, H - m * 2 - small.size), "single RGB wrist camera", small, (220, 220, 220, 255))
@@ -112,7 +109,7 @@ def main():
     ap.add_argument("--out", default=None)
     a = ap.parse_args()
     P = PROFILES[a.profile]
-    out = Path(a.out) if a.out else ROOT / "docs/media" / ("tower_4blocks_hero" + (".gif" if a.profile == "gif" else ".mp4"))
+    out = Path(a.out) if a.out else ROOT / "docs/media" / ("tower_3blocks_hero" + (".gif" if a.profile == "gif" else ".mp4"))
     H0 = 405                                    # compose height before the final resize
     vids = {r: load(r) for r in (RUN_A, RUN_B)}
     tmp = Path(tempfile.mkdtemp())
@@ -129,9 +126,9 @@ def main():
             n, i = n + 1, i + step
         height = h_after
     img, kw, seg, _ = last
-    end = (*seg[:3], "place", "4-BLOCK TOWER", 4)
+    end = (*seg[:3], "place", f"{TOTAL}-BLOCK TOWER", TOTAL)
     for _ in range(int(P["hold"] * P["fps"])):
-        cv2.imwrite(str(tmp / f"{n:05d}.png"), overlay(img, kw, end, 1, 4, H0))
+        cv2.imwrite(str(tmp / f"{n:05d}.png"), overlay(img, kw, end, 1, TOTAL, H0))
         n += 1
     print(f"{n} frames = {n / P['fps']:.1f} s at {P['fps']} fps")
     seq = ["-framerate", str(P["fps"]), "-i", str(tmp / "%05d.png")]

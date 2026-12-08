@@ -1,15 +1,15 @@
 # simulation-is-all-you-need
 
-**A 3D-printed hobby arm builds a 4-block wooden tower out of a messy table.** It finds every block with **one cheap RGB wrist camera**. There is no depth sensor on the wrist, no markers, and no calibrated overhead camera doing the work. The only other sensor is a decade-old Kinect v2 that gets bumped between runs, and the arm re-calibrates against it every time it starts.
+**A 3D-printed hobby arm builds a 3-block wooden tower out of a messy table.** It finds every block with **one cheap RGB wrist camera**. There is no depth sensor on the wrist, no markers, and no calibrated overhead camera doing the work. The only other sensor is a decade-old Kinect v2 that gets bumped between runs, and the arm re-calibrates against it every time it starts.
 
 <p align="center">
-  <img src="docs/media/tower_4blocks_hero.gif" width="560" alt="Real SO-101 building a 4-block tower: surveys fast-forwarded and tagged, pick, place and squeeze at 8x, Kinect view left, wrist camera right"><br>
-  <em>Real arm, nothing staged: two consecutive runs, cut together and time-compressed. <b>SURVEY</b> = the arm sweeps its wrist camera over the table to find blocks (12x). Picks and placements play at 8x; misses and retries at 40x. Higher-quality version: <a href="docs/media/tower_4blocks_hero.mp4">tower_4blocks_hero.mp4</a>.</em>
+  <img src="docs/media/tower_3blocks_hero.gif" width="560" alt="Real SO-101 building a 3-block tower: surveys fast-forwarded and tagged, pick, place and squeeze at 8x, Kinect view left, wrist camera right"><br>
+  <em>Real arm, nothing staged: one complete run, time-compressed. <b>SURVEY</b> = the arm sweeps its wrist camera over the table to find blocks (12x). Picks and placements play at 8x; misses and retries at 40x. Higher-quality version: <a href="docs/media/tower_3blocks_hero.mp4">tower_3blocks_hero.mp4</a>.</em>
 </p>
 
 ## What it does
 
-- **4 levels from a cluttered table, with 14 grasp attempts in about 6.5 minutes.** On 2026-12-03 the first run built 3 levels in 10 tries. A second run continued the same tower to 4 levels in 4 more tries.
+- **3 levels from a cluttered table in one run: 10 grasp attempts in 258 s** (2026-12-03). A follow-up run placed a 4th block, but the wrist-camera cable caught it and pulled it off the tower, so 3 is the honest record. Cable routing comes before another try at 4.
 - **It looks before it moves.** The wrist camera is the only sensor that finds blocks. The arm sweeps it over the table in a survey, picks the best flat block, refines the block pose with a second close look, grasps, carries it to the tower and lowers it onto the *measured* top block. Then it squeezes the top two layers flush.
 - **It copes with its own mistakes.** Lost grips, empty closes, blocks standing on edge and tangles all happen, as the retries in the clip show. The arm re-surveys and tries again, topples blocks that stand on edge, and sweeps tangles flat.
 
