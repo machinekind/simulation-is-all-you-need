@@ -4,7 +4,7 @@
 
 <p align="center">
   <img src="docs/media/tower_3blocks_hero.gif" width="560" alt="Real SO-101 building a 3-block tower: surveys fast-forwarded and tagged, pick, place and squeeze at 8x, Kinect view left, wrist camera right"><br>
-  <em>Real arm, nothing staged: one complete run, time-compressed. <b>SURVEY</b> = the arm sweeps its wrist camera over the table to find blocks (12x). Picks and placements play at 8x; misses and retries at 40x. Higher-quality version: <a href="docs/media/tower_3blocks_hero.mp4">tower_3blocks_hero.mp4</a>.</em>
+  <em>Real arm, nothing staged: one complete run, time-compressed. It opens on the raw Kinect depth used for self-calibration (black = no data). <b>SURVEY</b> = the arm sweeps its wrist camera over the table, and the wrist pane shows what it found, painted green (6x). Picks and placements play at 8x; misses and retries at 40x. Higher-quality version: <a href="docs/media/tower_3blocks_hero.mp4">tower_3blocks_hero.mp4</a>.</em>
 </p>
 
 ## What it does
