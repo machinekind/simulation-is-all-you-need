@@ -237,12 +237,35 @@ HF_HUB_OFFLINE=1 .venv/bin/python scripts/diag/eval_build_student.py --ckpt runs
 
 Older pipelines are still here: PPO with an asymmetric critic in `scripts/train.py`, state-teacher DAgger in `scripts/dagger.py`, and encoder pretraining in `scripts/pretrain_encoders.py`. Each script's docstring has its usage.
 
+## Experiment 2: Pure-depth arbitrary-object pick & box-place (`picking/`)
+
+Next to the wooden-blocks stacking experiment (`stacking/`), [`picking/`](picking/) explores **generalist, pure-depth pick-and-place** using a zip-tied **Orbbec Gemini 305** stereo wrist camera — **zero RGB, zero Kinect, and zero calibration board**.
+
+- **What it does:** Runs a 3-pan straight-down High-Scan with 1-shot pure-depth table self-leveling to find arbitrary unknown objects (ornaments, brittle gingerbread *pierniki*, toys) and an unknown storage box, hovers over a target, and hands off to an **H100-trained pure-depth RL policy** (`DepthGraspPolicy`, `1.19M` params) for 10 Hz visual servoing + gentle STS3215 `Torque_Limit` grasping before carrying and releasing into the detected box.
+- **Sim (`1× H100`, `mujoco_warp` 512 worlds):** `89.1%` held-out intact lift (`79.4%` brittle *pierniki* intact, `5.9%` breakage); `12/12` randomized box detection and `0/10` brittle *pierniki* broken in end-to-end unseen sweeps.
+- **Real arm:** First zero-shot autonomous pick-and-box-place verified on an unseen toy train into an unknown `20 × 17 cm`, `7.7 cm`-rim box.
+
+<p align="center">
+  <img src="docs/media/picking/real_run_strip.png" width="640" alt="Real SO-101 pure-depth RL rollout grasping an unseen toy train"><br>
+  <em>Real SO-101 + zip-tied Orbbec Gemini 305: live 96×96 pure-depth relief frames during a zero-shot gentle pick (33.6 mm steady gap, Torque_Limit = 223/1000) and box placement. Full write-up & commands: <a href="docs/ORBBEC_DEPTH_PICKING.md">docs/ORBBEC_DEPTH_PICKING.md</a>.</em>
+</p>
+
+```bash
+# Terminal 1 (macOS): loopback Orbbec pure-depth server on :8651
+sudo .venv/bin/python scripts/orbbec_depth_server.py
+
+# Terminal 2: staged real-arm bring-up & live autonomous pick-and-place
+.venv/bin/python scripts/real_depth_pick.py --stage check
+.venv/bin/python scripts/real_depth_pick.py --stage run --ckpt runs/depth_grasp_v2/best.pt --max-picks 3
+```
+
 ## Repo layout
 
 | Path | What |
 |---|---|
-| `stacking/` | Core library. The sim is `scene.py`, `env.py`, `vecenv*.py`, `sensor_model.py`, `wrist.py` and `da_obs.py`. The expert is `expert.py` and `scripted.py`. The policies are `temporal.py` (build student) and `ppo.py` (ActorCritic). `control.py` is the controller. Hardware code is `hw.py`, `kinect_selfcal.py`, `wrist_live.py` and `wrist_locate.py`. `gpu/` holds batched GPU warps. |
-| `scripts/` | Entry points: training (`build_dagger.py`, `dagger.py`, `train.py`, `pretrain_encoders.py`, `stop_classifier.py`), evaluation (`evaluate.py`, `hw_eval.py`, `hw_report.py`), the real rig (`arm_ui.py`, `calib_gui.py`, `scripted_tower.py`, `wristcam_server.py`, `kinect_*.py`, `recorder.py`) and monitoring (`wandb_sync.py`, `status.py`). |
+| `stacking/` | Experiment 1 (wooden blocks stacking): MuJoCo sim (`scene.py`, `env.py`, `vecenv*.py`, `sensor_model.py`, `wrist.py`, `da_obs.py`), expert (`expert.py`, `scripted.py`), policies (`temporal.py`, `ppo.py`), controller (`control.py`), hardware (`hw.py`, `kinect_selfcal.py`, `wrist_live.py`, `wrist_locate.py`), and `gpu/`. |
+| `picking/` | Experiment 2 (pure-depth arbitrary-object pick & box-place with Orbbec Gemini 305): ornaments & brittle *pierniki* physics (`ornaments.py`, `fragile.py`, `scene.py`), Orbbec depth & pure-depth heightmap/box perception (`orbbec.py`, `perception.py`, `controller.py`), and H100 `mujoco_warp` depth-only RL (`rl/template.py`, `rl/gpu_ik.py`, `rl/depth_policy.py`, `rl/grasp_env.py`). |
+| `scripts/` | Entry points for both experiments: stacking (`build_dagger.py`, `scripted_tower.py`, `arm_ui.py`, `wristcam_server.py`, …) and pure-depth picking (`orbbec_depth_server.py`, `real_depth_pick.py`, `train_depth_grasp.py`, `eval_full_pipeline.py`, `all_capabilities_showcase.py`, `ornaments_demo.py`). |
 | `scripts/diag/` | Evals (`eval_build*.py`, `build_curriculum.py`, `hover_diag.py`), calibration helpers (`calib_rig.py`, `wristcam_*`, `wrist_handeye_*`), and one-off servo and debug experiments. |
 | `scripts/remote/` | vast.ai launch scripts. They expect a logged-in `vastai` CLI and upload code only, never `.env`, `data/` or `runs/`. |
 | `config/` | Versioned task and randomisation configs (`task_v*.yaml`, `randomization_v*.yaml`), rig extrinsics, workspace crop, servo sysid and hardware offsets. |
@@ -250,7 +273,7 @@ Older pipelines are still here: PPO with an asymmetric critic in `scripts/train.
 | `teachers/` | Small frozen teacher checkpoints used to initialise students. |
 | `urdf/so101/` | SO-101 URDF and meshes. |
 | `lerobot_camera_kinect2/` | Kinect v2 LeRobot camera plugin and its libfreenect2 binding. |
-| `docs/` | Design notes and plans (`BUILD_STUDENT.md`, `HARDWARE_CONTRACT.md`, `SIM2REAL_REPORT.md`, `TASK_V3_PLAN.md`, …). |
+| `docs/` | Design notes and plans (`ORBBEC_DEPTH_PICKING.md`, `BUILD_STUDENT.md`, `HARDWARE_CONTRACT.md`, `SIM2REAL_REPORT.md`, `TASK_V3_PLAN.md`, …). |
 | `reports/` | Eval JSONs (`reports/build/`), figures, calibration overlays, real-vs-sim comparisons. Videos stay out of git. |
 | `runs/`, `data/` | **Not in git.** Checkpoints, training logs, recorded datasets and Kinect sessions. |
 

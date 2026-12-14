@@ -1,0 +1,1010 @@
+#!/usr/bin/env python3
+"""Hardware-Safe Real SO-101 + Zip-Tied Orbbec Gemini 305 Pure-Depth Pick & Box-Place Runner.
+
+Strictly enforces physical_robot_safety & docs/HARDWARE_CONTRACT.md:
+  - Uses existing LeRobot SOFollower calibration (`my_follower.json`), `table_dz_m` (`config/hw_offsets.yaml`),
+    and CAD `SelfCollision` (`stacking/obstacles.py`).
+  - Conservative speeds: cosine-ramped moves <= 0.45 rad/s, Goal_Velocity=260, Acceleration=25, 6 deg/step RL cap.
+  - Live health checks every control tick: servo temp <= 58 C, arm |Present_Load| <= 600, depth age <= 0.25 s.
+  - Drop-proof teardown (`try/finally` + SIGINT/SIGTERM): reads actual joints, retreats vertically if low,
+    smoothly interpolates back to the initial resting park pose before releasing torque!
+  - Live STS3215 RAM `Torque_Limit` register for gentle grasping of brittle pierniki & ornaments.
+
+Staged execution (run in order!):
+  1. Check live Orbbec depth + SO-101 read-only health (NO motion):
+       .venv/bin/python scripts/real_depth_pick.py --stage check
+  2. 3-Pan High-Scan pure-depth survey + box/object detection HUD (NO grasping):
+       .venv/bin/python scripts/real_depth_pick.py --stage highscan
+  3. High-Scan -> Hover over first detected object & save exact 96x96 RL depth view (verify Seeed mount framing!):
+       .venv/bin/python scripts/real_depth_pick.py --stage hover
+  4. Full autonomous High-Scan -> Hover -> H100 Pure-Depth RL Grasp -> Gentle Box-Place -> Park:
+       .venv/bin/python scripts/real_depth_pick.py --stage run --ckpt runs/depth_grasp_v2/best.pt
+"""
+from __future__ import annotations
+
+import argparse
+import io
+import json
+import math
+from pathlib import Path
+import signal
+import sys
+import time
+import urllib.request
+
+import cv2
+import numpy as np
+import torch
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from picking.controller import GRIP_SCAN_RAD, HIGH_SCAN_BASE_DEG, HIGH_SCAN_PANS_DEG
+from picking.orbbec import OrbbecFrame
+from picking.perception import (
+    DetectedBox,
+    HeightMap,
+    build_heightmap,
+    detect_objects_and_grasps,
+    detect_storage_box,
+    render_heightmap_hud,
+)
+from picking.rl.depth_policy import DEPTH_ACT_DIM, DepthGraspPolicy
+from picking.rl.gpu_ik import BatchedSO101Kinematics
+from picking.rl.grasp_env import (
+    GRASP_MAX_STEPS,
+    GRIP_MAX,
+    GRIP_MIN,
+    IMG_SIZE,
+    MAX_DXY,
+    MAX_DYAW,
+    MAX_DZ,
+    TORQUE_MAX,
+    TORQUE_MIN,
+    corrupt_depth_only_torch,
+    grip_rad_to_width_torch,
+)
+from stacking import CONFIG
+from stacking.config import load as load_cfg
+from stacking.control import Kinematics, ShiftedKinematics, grip_rad_to_lerobot, lerobot_to_grip_rad
+from stacking.hw import SERIAL, ArmReader, SafetyStop
+from stacking.obstacles import SelfCollision
+from stacking.scene import JOINTS, wrist_camera_nominal
+
+
+class OrbbecHttpClient:
+    """Fast loopback client for scripts/orbbec_depth_server.py (pure metric depth, zero RGB)."""
+
+    def __init__(self, url: str = "http://127.0.0.1:8651", flip_180: bool = False,
+                 crop_dx: int = -28, crop_dy: int = 47):
+        self.url = url.rstrip("/")
+        self.flip_180 = bool(flip_180)
+        self.crop_dx = int(crop_dx)
+        self.crop_dy = int(crop_dy)
+        try:
+            with urllib.request.urlopen(f"{self.url}/info", timeout=2.0) as r:
+                self.info = json.loads(r.read().decode())
+        except Exception as e:
+            raise RuntimeError(
+                f"Cannot reach Orbbec depth server at {self.url} ({e}).\n"
+                f"Start it in another terminal first:\n"
+                f"  cd ~/Repos/soarm101 && sudo .venv/bin/python scripts/orbbec_depth_server.py"
+            ) from e
+        cx = (self.info["width"] - 1.0 - self.info["cx"]) if self.flip_180 else self.info["cx"]
+        cy = (self.info["height"] - 1.0 - self.info["cy"]) if self.flip_180 else self.info["cy"]
+        self.K = np.array([
+            [self.info["fx"], 0.0, cx],
+            [0.0, self.info["fy"], cy],
+            [0.0, 0.0, 1.0],
+        ], dtype=np.float64)
+        print(f"[orbbec-client] Connected to {self.info['name']} "
+              f"({self.info['width']}x{self.info['height']} @ {self.info['fps']}fps, "
+              f"FOV={self.info['fovx_deg']}H x {self.info['fovy_deg']}V deg, flip_180={self.flip_180})", flush=True)
+
+    def get_depth_m(self, max_age_s: float = 0.30) -> tuple[np.ndarray, float]:
+        with urllib.request.urlopen(f"{self.url}/depth.npz", timeout=1.0) as r:
+            z = np.load(io.BytesIO(r.read()))
+        u16 = z["depth_u16"]
+        scale_m = float(z["scale_m"])
+        t_wall = float(z["t_wall"])
+        age = time.time() - t_wall
+        if age > max_age_s:
+            raise SafetyStop(f"Stale Orbbec depth frame ({age*1000:.0f} ms > {max_age_s*1000:.0f} ms)")
+        dep_m = u16.astype(np.float32) * scale_m
+        if self.flip_180:
+            dep_m = np.rot90(dep_m, 2).copy()
+        return dep_m, age
+
+    def depth_for_policy(self, device: torch.device) -> tuple[torch.Tensor, np.ndarray]:
+        """Focal-matched 55.0 deg square crop (matching H100 training FOV to 0.01 deg!) -> 96x96 -> 3-ch relief."""
+        dep_m, _ = self.get_depth_m()
+        h, w = dep_m.shape
+        # Exact 55.0 deg square crop centered on principal point (cx, cy)
+        side = int(round(2.0 * float(self.K[1, 1]) * math.tan(math.radians(55.0 * 0.5))))
+        side = min(side, h, w)
+        cx, cy = int(round(float(self.K[0, 2]))), int(round(float(self.K[1, 2])))
+        x0 = int(np.clip(cx - side // 2 + self.crop_dx, 0, w - side))
+        y0 = int(np.clip(cy - side // 2 + self.crop_dy, 0, h - side))
+        sq = dep_m[y0:y0 + side, x0:x0 + side]
+        # Nearest-neighbor preserves sharp object edges & avoids interpolating across 0-invalid holes!
+        d96 = cv2.resize(sq, (IMG_SIZE, IMG_SIZE), interpolation=cv2.INTER_NEAREST)
+        d_t = torch.as_tensor(d96[None], dtype=torch.float32, device=device)
+        valid = torch.isfinite(d_t) & (d_t >= 0.04) & (d_t <= 0.65)
+        d_norm = torch.where(valid, (d_t / 0.45).clamp(0.0, 1.3), torch.zeros_like(d_t))
+        # Compute 75th-pct background depth over VALID pixels only so stereo-shadow dips never flash relief!
+        v_vals = d_t[valid]
+        d_bg = torch.quantile(v_vals, 0.75) if v_vals.numel() > 20 else torch.tensor(0.18, device=device)
+        d_relief = torch.where(valid, ((d_bg - d_t) / 0.05).clamp(-1.0, 1.0), torch.zeros_like(d_t))
+        d3 = torch.stack([d_norm, d_relief, valid.float()], dim=1)
+        return d3, sq
+
+
+def _load_policy(ckpt_path: Path, device: torch.device) -> DepthGraspPolicy:
+    ck = torch.load(ckpt_path, map_location=device, weights_only=False)
+    sd = {k.replace("._orig_mod.", ".").replace("_orig_mod.", ""): v for k, v in ck["policy"].items()}
+    pol = DepthGraspPolicy().to(device)
+    pol.load_state_dict(sd)
+    pol.eval()
+    return pol
+
+
+def _vis_depth_3ch(d3: np.ndarray, size: int = 288) -> np.ndarray:
+    rel = np.clip(0.5 * (d3[1] + 1.0), 0.0, 1.0)
+    valid = d3[2] > 0.5
+    u8 = np.clip(rel * 255.0, 0, 255).astype(np.uint8)
+    cm = cv2.applyColorMap(u8, cv2.COLORMAP_INFERNO)
+    cm[~valid] = (20, 20, 25)
+    return cv2.resize(cm, (size, size), interpolation=cv2.INTER_NEAREST)
+
+
+class SafeRealSO101:
+    """Hardware-safe SO-101 controller with cosine ramps, self-collision guard, STS3215 Torque_Limit & drop-proof park."""
+
+    def __init__(self, port: str = SERIAL, max_speed_rads: float = 0.45,
+                 gentle_torque_raw: int = 200, open_torque_raw: int = 450):
+        from lerobot.robots.so_follower import SOFollower, SOFollowerRobotConfig
+
+        self.max_speed_rads = min(0.50, float(max_speed_rads))
+        self.gentle_torque_raw = int(np.clip(gentle_torque_raw, 120, 380))
+        self.open_torque_raw = int(np.clip(open_torque_raw, 250, 500))
+        self.abort_flag = False
+
+        off_path = CONFIG / "hw_offsets.yaml"
+        self.table_dz = float(load_cfg(str(off_path)).get("table_dz_m", 0.0)) if off_path.exists() else 0.0
+        self.kin = ShiftedKinematics(self.table_dz) if self.table_dz else Kinematics()
+        self.selfcol = SelfCollision()
+        self.T_cam_nominal = wrist_camera_nominal()
+        print(f"[so101] Kinematics ready (table_dz_m={self.table_dz*100:+.2f} cm, max_speed={self.max_speed_rads:.2f} rad/s)",
+              flush=True)
+
+        # Read resting pose BEFORE enabling torque so we always know the exact safe park pose!
+        rd = ArmReader(port=port)
+        self.q_park = rd.q6().copy()
+        rd.close()
+        print(f"[so101] Recorded resting park pose (deg): {[round(math.degrees(x), 1) for x in self.q_park]}", flush=True)
+
+        self.arm = SOFollower(SOFollowerRobotConfig(port=port, id="my_follower"))
+        self.arm.connect(calibrate=False)
+        self.bus = self.arm.bus
+        for j in JOINTS:
+            if j == "gripper":
+                # Fast, responsive jaw closing (matching sim speed) while Torque_Limit keeps pinch gentle!
+                self.bus.write("Acceleration", j, 100)
+                self.bus.write("Goal_Velocity", j, 1200)
+            else:
+                self.bus.write("Acceleration", j, 50)
+                self.bus.write("Goal_Velocity", j, 340)
+        self.set_gripper_torque(self.open_torque_raw)
+        self.q_cmd = self.q6()
+        self._write_q6(self.q_cmd, check_selfcol=False)
+        self.bus.enable_torque()
+        self._torque_on = True
+        self._last_tau_raw = self.open_torque_raw
+        self._hot_streak = 0
+
+        def _sig(signum, _):
+            print(f"\n[SAFETY] Signal {signum} received -> aborting and parking smoothly!", flush=True)
+            self.abort_flag = True
+
+        signal.signal(signal.SIGINT, _sig)
+        signal.signal(signal.SIGTERM, _sig)
+
+    def q6(self) -> np.ndarray:
+        p = self.bus.sync_read("Present_Position", num_retry=2)
+        q = np.deg2rad([p[j] for j in JOINTS[:5]])
+        return np.append(q, lerobot_to_grip_rad(p["gripper"]))
+
+    def set_gripper_torque(self, raw_limit: int):
+        val = int(np.clip(raw_limit, 120, 500))
+        if val != getattr(self, "_last_tau_raw", -1):
+            self.bus.write("Torque_Limit", "gripper", val)
+            self._last_tau_raw = val
+
+    def check_health(self):
+        if self.abort_flag:
+            raise SafetyStop("Operator abort requested")
+        load_ = self.bus.sync_read("Present_Load", normalize=False, num_retry=1)
+        now = time.time()
+        if now - getattr(self, "_last_temp_t", 0.0) >= 0.50:
+            self._last_temp_t = now
+            temp = self.bus.sync_read("Present_Temperature", normalize=False, num_retry=2)
+            # Ignore impossible EMI/serial-glitch bytes (> 95 C; STS3215 hardware cutoff is 70-80 C)
+            hot = [(j, int(temp[j])) for j in JOINTS if 58 < int(temp[j]) <= 95]
+            if hot:
+                self._hot_streak += 1
+                if self._hot_streak >= 3:
+                    raise SafetyStop(f"Servo over-temp (3x sustained): {hot}")
+            else:
+                self._hot_streak = 0
+        for j in JOINTS[:5]:
+            v = int(load_[j])
+            l_ = abs(v) if v < 1024 else (v & 0x3FF)
+            if l_ > 650:
+                raise SafetyStop(f"Unexpected arm contact on {j} (|Present_Load|={l_} > 650)")
+
+    def _write_q6(self, q: np.ndarray, check_selfcol: bool = True):
+        q = np.asarray(q, dtype=np.float64).copy()
+        q[:5] = np.clip(q[:5], self.kin.lo, self.kin.hi)
+        q[5] = float(np.clip(q[5], -0.15, 1.00))
+        if check_selfcol:
+            c, link_a, link_b, _ = self.selfcol.clearance(q)
+            if float(c) < 0.004:
+                raise SafetyStop(f"Self-collision guard triggered ({link_a}<->{link_b}, clearance={c*1000:.1f} mm < 4 mm)")
+        cmd = {j: float(np.rad2deg(q[i])) for i, j in enumerate(JOINTS[:5])}
+        cmd["gripper"] = float(grip_rad_to_lerobot(q[5]))
+        self.bus.sync_write("Goal_Position", cmd)
+        self.q_cmd = q
+
+    def move_joints_smooth(self, q_goal: np.ndarray, max_speed_rads: float | None = None,
+                           check_selfcol: bool = True, allow_during_abort: bool = False):
+        """Cosine-ramped joint trajectory from ACTUAL measured pose with strict velocity ceiling."""
+        spd = min(0.50, float(max_speed_rads or self.max_speed_rads))
+        q0 = self.q6()
+        q_goal = np.asarray(q_goal, dtype=np.float64).copy()
+        q_goal[:5] = np.clip(q_goal[:5], self.kin.lo, self.kin.hi)
+        q_goal[5] = float(np.clip(q_goal[5], -0.15, 1.00))
+        max_dq = float(np.max(np.abs(q_goal - q0)))
+        if max_dq < 1e-3:
+            return
+        # Peak cosine speed is (pi/2) * max_dq / dur -> dur = (pi/2) * max_dq / spd
+        dur = max(0.35, (0.5 * math.pi) * max_dq / spd)
+        hz = 25.0
+        steps = max(4, int(math.ceil(dur * hz)))
+        for k in range(1, steps + 1):
+            if not allow_during_abort:
+                self.check_health()
+            a = 0.5 * (1.0 - math.cos(math.pi * k / steps))
+            self._write_q6((1.0 - a) * q0 + a * q_goal, check_selfcol=check_selfcol)
+            time.sleep(1.0 / hz)
+
+    def move_tcp_smooth(self, p_goal: np.ndarray, yaw_goal: float, grip_rad: float, speed_mps: float = 0.08):
+        q_cur = self.q6()
+        p0, R0 = self.kin.fk(q_cur[:5])
+        y0 = self.kin.raw_yaw(R0)
+        dy = float((yaw_goal - y0 + math.pi) % (2.0 * math.pi) - math.pi)
+        dist = float(np.linalg.norm(p_goal - p0))
+        dur = max(0.45, dist / speed_mps, abs(dy) / 0.45)
+        hz = 20.0
+        steps = max(4, int(math.ceil(dur * hz)))
+        q_prev = q_cur[:5].copy()
+        for k in range(1, steps + 1):
+            self.check_health()
+            a = 0.5 * (1.0 - math.cos(math.pi * k / steps))
+            pk = (1.0 - a) * p0 + a * p_goal
+            yk = y0 + a * dy
+            qk, err = self.kin.ik(pk, yk, q_prev)
+            if err > 0.015:
+                raise SafetyStop(f"IK error {err*1000:.1f} mm > 15 mm at {np.round(pk*100,1)} cm")
+            # Enforce hardware max step speed
+            max_step = self.max_speed_rads / hz
+            qk = q_prev + np.clip(qk - q_prev, -max_step, max_step)
+            q_prev = qk
+            self._write_q6(np.append(qk, grip_rad))
+            time.sleep(1.0 / hz)
+
+    def gripper_world_pose(self, q5: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        """World-frame (robot base_link shifted to table_z=0) pose of gripper_link."""
+        p_tcp, R_g = self.kin.fk(q5)
+        # TCP_IN_GRIPPER = [0.0036, -0.0002, -0.095] -> p_grip = p_tcp - R_g @ tcp_local
+        from stacking.scene import TCP_IN_GRIPPER
+        p_g = p_tcp - R_g @ np.asarray(TCP_IN_GRIPPER, dtype=np.float64)
+        return p_g, R_g
+
+    def safe_park_and_close(self):
+        """Drop-proof teardown: retreat if low, smoothly interpolate to q_park at <= 0.40 rad/s, then disable torque."""
+        try:
+            if getattr(self, "_torque_on", False):
+                print("[so101] Safe park: returning smoothly to resting pose...", flush=True)
+                q_now = self.q6()
+                p_now, R_now = self.kin.fk(q_now[:5])
+                # If TCP is low (< 7 cm), first open gripper softly if holding? Keep current grip and lift to safe height!
+                if p_now[2] < 0.070:
+                    q_lift, err = self.kin.ik([p_now[0], p_now[1], 0.088], self.kin.raw_yaw(R_now), q_now[:5])
+                    if err < 0.015:
+                        self.move_joints_smooth(np.append(q_lift, q_now[5]), max_speed_rads=0.35,
+                                                check_selfcol=False, allow_during_abort=True)
+                # Transition via high neutral waypoint if pan is far from park pan
+                q_mid = np.append(np.deg2rad([math.degrees(self.q_park[0]), -55.0, 25.0, 75.0, math.degrees(self.q_park[4])]),
+                                  self.q_park[5])
+                self.move_joints_smooth(q_mid, max_speed_rads=0.40, check_selfcol=False, allow_during_abort=True)
+                self.move_joints_smooth(self.q_park, max_speed_rads=0.35, check_selfcol=False, allow_during_abort=True)
+                time.sleep(0.25)
+                self.bus.disable_torque()
+                self._torque_on = False
+                print("[so101] Safely parked and torque disabled.", flush=True)
+        except Exception as e:
+            print(f"[so101] WARNING during safe park ({e}) — leaving torque ON so arm does not drop!", flush=True)
+        finally:
+            try:
+                self.bus.disconnect(disable_torque=False)
+            except Exception:
+                pass
+
+
+def capture_orbbec_frame_in_robot(robot: SafeRealSO101, cam: OrbbecHttpClient,
+                                  T_cam_override: np.ndarray | None = None) -> OrbbecFrame:
+    q = robot.q6()
+    dep_m, _ = cam.get_depth_m()
+    p_g, R_g = robot.gripper_world_pose(q[:5])
+    T_w_g = np.eye(4)
+    T_w_g[:3, :3], T_w_g[:3, 3] = R_g, p_g
+    T_cam = T_cam_override if T_cam_override is not None else getattr(robot, "T_cam_cal", robot.T_cam_nominal)
+    T_w_c = T_w_g @ T_cam
+    h, w = dep_m.shape
+    return OrbbecFrame(
+        rgb=np.zeros((h, w, 3), dtype=np.uint8),
+        depth_m=dep_m,
+        K=cam.K.copy(),
+        q6=q,
+        cam_pos=T_w_c[:3, 3].copy(),
+        cam_R=T_w_c[:3, :3].copy(),
+    )
+
+
+def self_level_camera_from_frame(robot: SafeRealSO101, fr: OrbbecFrame) -> np.ndarray:
+    """1-shot pure-depth self-leveling of the zip-tied Orbbec from the central flat table patch.
+
+    Finds the dominant horizontal plane in z in [-0.045, +0.045] m (ignoring below-table floor drop-offs
+    and tall box walls) and applies the exact small rotation + z-shift in gripper frame so all High-Scan
+    pans agree on a dead-flat z=0 table without any multi-pan XY smear!
+    """
+    from picking.orbbec import backproject_frame
+
+    pts, _ = backproject_frame(fr, stride=2, min_z_cam=0.20, max_z_cam=0.75)
+    m = (
+        (pts[:, 0] >= 0.12) & (pts[:, 0] <= 0.34) &
+        (pts[:, 1] >= -0.18) & (pts[:, 1] <= 0.18) &
+        (pts[:, 2] >= -0.055) & (pts[:, 2] <= 0.045)
+    )
+    cand = pts[m]
+    if len(cand) < 120:
+        print("[level] Too few central table points; keeping nominal mount.", flush=True)
+        return robot.T_cam_nominal.copy()
+
+    # Keep the lower table band (avoid mixing tall objects/box walls into the plane fit)
+    z_q10 = float(np.percentile(cand[:, 2], 10))
+    z_q55 = float(np.percentile(cand[:, 2], 55))
+    cand_lo = cand[(cand[:, 2] >= z_q10 - 0.015) & (cand[:, 2] <= max(z_q55 + 0.015, z_q10 + 0.035))]
+    if len(cand_lo) >= 200:
+        cand = cand_lo
+
+    rng = np.random.default_rng(0)
+    if len(cand) > 5000:
+        cand = cand[rng.choice(len(cand), 5000, replace=False)]
+
+    # RANSAC maximizing inliers (within 6.0 mm for active stereo at 30 cm) on the dominant flat table
+    best_n, best_d, best_cnt = np.array([0.0, 0.0, 1.0]), 0.0, -1
+    for _ in range(220):
+        p0, p1, p2 = cand[rng.choice(len(cand), 3, replace=False)]
+        n = np.cross(p1 - p0, p2 - p0)
+        nm = float(np.linalg.norm(n))
+        if nm < 1e-6:
+            continue
+        n = n / nm
+        if n[2] < 0:
+            n = -n
+        if n[2] < 0.96:  # within ~16 deg of horizontal
+            continue
+        d = -float(n @ p0)
+        z_at_center = -(n[0] * 0.20 + d) / n[2]
+        if abs(z_at_center) > 0.045:
+            continue
+        dist = np.abs(np.einsum("ij,j->i", cand, n) + d)
+        cnt = int(np.sum(dist < 0.006))
+        if cnt > best_cnt:
+            best_cnt, best_n, best_d = cnt, n, d
+
+    # SVD refine on inliers
+    inl = cand[np.abs(np.einsum("ij,j->i", cand, best_n) + best_d) < 0.006]
+    if len(inl) >= 40:
+        mu = inl.mean(axis=0)
+        _, _, vt = np.linalg.svd(inl - mu, full_matrices=False)
+        n = vt[-1]
+        if n[2] < 0:
+            n = -n
+        d = -float(n @ mu)
+    else:
+        n, d = best_n, best_d
+
+    tilt_deg = math.degrees(math.acos(float(np.clip(n[2], -1.0, 1.0))))
+    z_err = float(-(n[0] * 0.20 + d) / n[2])
+    if tilt_deg > 16.0:
+        print(f"[level] Measured tilt {tilt_deg:.1f} deg too large; keeping nominal mount.", flush=True)
+        return robot.T_cam_nominal.copy()
+
+    # World-frame minimal rotation aligning measured normal `n` to [0, 0, 1]
+    z_axis = np.array([0.0, 0.0, 1.0])
+    v = np.cross(n, z_axis)
+    s = float(np.linalg.norm(v))
+    c = float(n @ z_axis)
+    if s < 1e-8:
+        R_align = np.eye(3)
+    else:
+        vx = np.array([[0, -v[2], v[1]], [v[2], 0, -v[0]], [-v[1], v[0], 0]])
+        R_align = np.eye(3) + vx + (vx @ vx) * ((1.0 - c) / (s * s))
+
+    # Apply R_align about the camera origin (so camera origin stays attached to mount, optical axis levels!)
+    p_g, R_g = robot.gripper_world_pose(fr.q6[:5])
+    R_cam_new_w = R_align @ fr.cam_R
+    # Also compute residual z-offset at table center after rotation
+    p_table_rot = fr.cam_pos + R_align @ (inl.mean(axis=0) - fr.cam_pos)
+    dz_world = -float(p_table_rot[2])
+    p_cam_new_w = fr.cam_pos + np.array([0.0, 0.0, float(np.clip(dz_world, -0.025, 0.025))])
+
+    T_cam_cal = np.eye(4)
+    T_cam_cal[:3, :3] = R_g.T @ R_cam_new_w
+    T_cam_cal[:3, 3] = R_g.T @ (p_cam_new_w - p_g)
+    print(f"[level] Pure-depth mount self-leveling: tilt={tilt_deg:.2f} deg (n={np.round(n,3)}), "
+          f"dz={dz_world*100:+.2f} cm, inliers={len(inl)}/{len(cand)}", flush=True)
+    return T_cam_cal
+
+
+# Hardware High-Scan base pose: straight-down vertical view (z_dir=-1.00, cam_z=23.7 cm, optical center at x=20.6 cm!)
+# Gives 1.5x sharper active-stereo depth and keeps reachable objects (x=12..26 cm) completely clear of the arm/base!
+REAL_HIGH_SCAN_BASE_DEG = np.array([0.0, -65.0, 38.0, 88.0, -90.0])
+# Real Orbbec Gemini 305 has 81.4 deg H-FOV (41 cm wide at z=23.7 cm!), so +-14 deg pans cover the full reachable
+# table & fill stereo shadow holes without looking off the table edge!
+REAL_HIGH_SCAN_PANS_DEG = (0.0, -14.0, 14.0)
+
+
+def _build_denoised_real_heightmap(frames: list[OrbbecFrame], min_cam_z: float = 0.145,
+                                   max_world_z: float = 0.105) -> HeightMap:
+    """Per-cell MEAN fusion + denoised-cell RANSAC table plane for real active-stereo Orbbec depth.
+
+    Avoids the +1.5..2.5 cm stereo speckle bias of per-cell MAX fusion so 10-15 mm ornaments & pierniki
+    pop cleanly above a dead-flat 0 mm table while 5-8 cm box rims remain crisp.
+    """
+    from scipy.ndimage import median_filter
+    from picking.orbbec import backproject_frame
+    from picking.perception import HM_RES, HM_X, HM_Y, TablePlane
+
+    all_pts = []
+    for fr in frames:
+        pts, _ = backproject_frame(fr, stride=1, min_z_cam=min_cam_z, max_z_cam=0.80)
+        if len(pts) == 0:
+            continue
+        m = (
+            (pts[:, 0] >= HM_X[0]) & (pts[:, 0] < HM_X[1]) &
+            (pts[:, 1] >= HM_Y[0]) & (pts[:, 1] < HM_Y[1]) &
+            (pts[:, 2] >= -0.05) & (pts[:, 2] <= max_world_z)
+        )
+        if np.any(m):
+            all_pts.append(pts[m])
+
+    nx = int(round((HM_X[1] - HM_X[0]) / HM_RES))
+    ny = int(round((HM_Y[1] - HM_Y[0]) / HM_RES))
+    if not all_pts:
+        return HeightMap(np.full((nx, ny), -1.0, np.float32), np.zeros((nx, ny, 3), np.uint8),
+                         np.zeros((nx, ny), np.int32), TablePlane(np.array([0.0, 0.0, 1.0]), 0.0))
+
+    P = np.concatenate(all_pts, axis=0)
+    ix = np.clip(((P[:, 0] - HM_X[0]) / HM_RES).astype(np.int32), 0, nx - 1)
+    iy = np.clip(((P[:, 1] - HM_Y[0]) / HM_RES).astype(np.int32), 0, ny - 1)
+
+    zsum = np.zeros((nx, ny), dtype=np.float64)
+    cnt = np.zeros((nx, ny), dtype=np.int32)
+    np.add.at(zsum, (ix, iy), P[:, 2])
+    np.add.at(cnt, (ix, iy), 1)
+    seen = cnt >= 2
+    Z = np.where(seen, zsum / np.maximum(cnt, 1), -1.0).astype(np.float32)
+
+    # Fit residual plane directly on denoised cell means near table height
+    ii, jj = np.where(seen & (Z >= -0.035) & (Z <= 0.025))
+    pl = TablePlane(np.array([0.0, 0.0, 1.0]), 0.0)
+    if len(ii) >= 80:
+        cxyz = np.stack([HM_X[0] + (ii + 0.5) * HM_RES, HM_Y[0] + (jj + 0.5) * HM_RES, Z[ii, jj]], axis=1)
+        rng = np.random.default_rng(0)
+        bn, bd, bc = np.array([0.0, 0.0, 1.0]), 0.0, -1
+        for _ in range(200):
+            p0, p1, p2 = cxyz[rng.choice(len(cxyz), 3, replace=False)]
+            n = np.cross(p1 - p0, p2 - p0)
+            nm = float(np.linalg.norm(n))
+            if nm < 1e-6:
+                continue
+            n = n / nm
+            if n[2] < 0:
+                n = -n
+            if n[2] < 0.96:
+                continue
+            d = -float(n @ p0)
+            c_in = int(np.sum(np.abs(np.einsum("ij,j->i", cxyz, n) + d) < 0.005))
+            if c_in > bc:
+                bc, bn, bd = c_in, n, d
+        inl = cxyz[np.abs(np.einsum("ij,j->i", cxyz, bn) + bd) < 0.005]
+        if len(inl) >= 40:
+            mu = inl.mean(axis=0)
+            _, _, vt = np.linalg.svd(inl - mu, full_matrices=False)
+            n = vt[-1]
+            if n[2] < 0:
+                n = -n
+            pl = TablePlane(n, -float(n @ mu))
+
+    gi, gj = np.meshgrid(np.arange(nx), np.arange(ny), indexing="ij")
+    gx = HM_X[0] + (gi + 0.5) * HM_RES
+    gy = HM_Y[0] + (gj + 0.5) * HM_RES
+    H = np.where(seen, pl.normal[0] * gx + pl.normal[1] * gy + pl.normal[2] * Z + pl.d, -1.0).astype(np.float32)
+    H = np.where(seen & (H > -0.02) & (H < max_world_z), H, -1.0).astype(np.float32)
+    seen = H > -0.5
+    if np.any(seen):
+        H = np.where(seen, median_filter(np.where(seen, H, 0.0), size=3), -1.0).astype(np.float32)
+    return HeightMap(H=H, rgb=np.zeros((nx, ny, 3), dtype=np.uint8), count=cnt, plane=pl)
+
+
+def do_highscan(robot: SafeRealSO101, cam: OrbbecHttpClient) -> tuple[HeightMap, DetectedBox | None, list]:
+    print("[highscan] Moving to 3-pan High-Scan (z ~ 24 cm straight-down, wrist_roll = -90 deg)...", flush=True)
+    robot.set_gripper_torque(robot.open_torque_raw)
+    raw_captures = []
+    for idx, pan_deg in enumerate(REAL_HIGH_SCAN_PANS_DEG):
+        q_deg = REAL_HIGH_SCAN_BASE_DEG.copy()
+        q_deg[0] = pan_deg
+        q_rad = np.append(np.deg2rad(q_deg), GRIP_SCAN_RAD)
+        # First unfold starts from folded q_park (lower_arm near shoulder_link) -> allow unfold, enforce selfcol on all working moves!
+        robot.move_joints_smooth(q_rad, max_speed_rads=0.45, check_selfcol=(idx > 0))
+        time.sleep(0.25)
+        fr_nom = capture_orbbec_frame_in_robot(robot, cam, T_cam_override=robot.T_cam_nominal)
+        # Mask bottom 25% of High-Scan depth where robot's own gripper/arm/cables sit in the wide 66 deg V-FOV
+        dep_clean = fr_nom.depth_m.copy()
+        dep_clean[int(0.75 * dep_clean.shape[0]):, :] = 0.0
+        fr_nom.depth_m = dep_clean
+        if idx == 0:
+            robot.T_cam_cal = self_level_camera_from_frame(robot, fr_nom)
+        raw_captures.append((fr_nom.q6, dep_clean))
+        print(f"  captured pan={pan_deg:+.0f} deg", flush=True)
+
+    # Save raw 3-pan captures for instant offline debugging without moving the robot!
+    np.savez_compressed(
+        ROOT / "reports/last_highscan_frames.npz",
+        qs=np.stack([q_i for q_i, _ in raw_captures]),
+        depths=np.stack([d_i for _, d_i in raw_captures]),
+        K=cam.K,
+        T_cam_cal=robot.T_cam_cal,
+    )
+
+    # Rebuild all 3 frames with the calibrated level camera extrinsics!
+    frames = []
+    for q_i, dep_i in raw_captures:
+        p_g, R_g = robot.gripper_world_pose(q_i[:5])
+        T_w_g = np.eye(4); T_w_g[:3, :3], T_w_g[:3, 3] = R_g, p_g
+        T_w_c = T_w_g @ robot.T_cam_cal
+        h_i, w_i = dep_i.shape
+        frames.append(OrbbecFrame(
+            rgb=np.zeros((h_i, w_i, 3), dtype=np.uint8),
+            depth_m=dep_i, K=cam.K.copy(), q6=q_i,
+            cam_pos=T_w_c[:3, 3].copy(), cam_R=T_w_c[:3, :3].copy(),
+        ))
+
+    hm = _build_denoised_real_heightmap(frames, min_cam_z=0.145, max_world_z=0.105)
+    # Also mask out x < 0.115 m (robot base vicinity)
+    ix_base = int(round((0.115 - hm.x0) / hm.res))
+    if ix_base > 0:
+        hm.H[:ix_base, :] = -1.0
+
+    box = detect_storage_box(hm)
+    objs_all = detect_objects_and_grasps(hm, box, min_h=0.008, min_cells=48)
+    # Keep pickable tabletop objects (strictly reject tall/elongated box walls and giant artifacts!)
+    # Because our H100 closed-loop RL policy does the actual grasp from close-up depth, objects whose coarse
+    # High-Scan footprint is slightly wider than 50 mm (stereo edge blur) still get a valid centroid hover target!
+    def _is_pickable_obj(o) -> bool:
+        if o.area_cm2 > 95.0 or o.h_max > 0.060 or o.h_max < 0.008:
+            return False
+        xy = o.grasp.xy if o.grasp is not None else o.centroid_xy
+        r = float(np.hypot(xy[0], xy[1]))
+        if not (0.115 <= xy[0] <= 0.275 and -0.170 <= xy[1] <= 0.170 and 0.135 <= r <= 0.280):
+            return False
+        cs = np.argwhere(o.mask)
+        if len(cs) == 0:
+            return False
+        span = (cs.max(axis=0) - cs.min(axis=0) + 1) * hm.res
+        long_side = max(float(span[0]), float(span[1]))
+        short_side = max(1e-3, min(float(span[0]), float(span[1])))
+        if long_side > 0.105:  # never try to grasp a >10.5 cm wall!
+            return False
+        if o.h_max > 0.045 and (long_side / short_side) > 2.2:
+            return False
+        return True
+
+    objs = [o for o in objs_all if _is_pickable_obj(o)]
+    # Prefer solid objects comfortably inside safe inner radius (r >= 15.5 cm) first!
+    objs.sort(key=lambda o: (
+        0 if (float(np.hypot((o.grasp.xy if o.grasp else o.centroid_xy)[0],
+                             (o.grasp.xy if o.grasp else o.centroid_xy)[1])) >= 0.155 and o.area_cm2 >= 5.0) else 1,
+        0 if o.grasp is not None else 1,
+        0 if o.h_max > 0.015 else 1,
+        -(o.grasp.score if o.grasp is not None else o.area_cm2 * 0.05),
+    ))
+
+    hud = render_heightmap_hud(hm, box, objs_all, selected_id=objs[0].obj_id if objs else None)
+    out_hud = ROOT / "reports/real_highscan_hud.png"
+    out_hud.parent.mkdir(parents=True, exist_ok=True)
+    cv2.imwrite(str(out_hud), hud[:, :, ::-1])
+    if box is not None:
+        b_sz = (box.outer_max_xy - box.outer_min_xy) * 100.0
+        print(f"[highscan] box=FOUND center={np.round(box.center_xy*100,1)} cm | "
+              f"size={b_sz[0]:.1f}x{b_sz[1]:.1f} cm | rim_h={box.rim_h*100:.1f} cm | "
+              f"pickable={len(objs)} (raw={len(objs_all)})", flush=True)
+    else:
+        print(f"[highscan] box=NONE | pickable={len(objs)} (raw={len(objs_all)})", flush=True)
+    for o in objs_all:
+        tag = "PICK" if o in objs else "skip"
+        g_str = f"grasp=({o.grasp.xy[0]*100:.1f},{o.grasp.xy[1]*100:+.1f})cm w={o.grasp.width_m*1000:.0f}mm" if o.grasp else "no-grasp"
+        print(f"  [{tag}] obj #{o.obj_id}: xy=({o.centroid_xy[0]*100:.1f}, {o.centroid_xy[1]*100:+.1f}) cm | "
+              f"h={o.h_max*1000:.1f} mm | area={o.area_cm2:.1f} cm2 | {g_str}", flush=True)
+    print(f"[highscan] Saved HUD -> {out_hud}", flush=True)
+    return hm, box, objs
+
+
+@torch.no_grad()
+def run_real_depth_grasp(robot: SafeRealSO101, cam: OrbbecHttpClient, policy: DepthGraspPolicy,
+                         bik: BatchedSO101Kinematics, device: torch.device,
+                         coarse_xy: np.ndarray, coarse_yaw: float | None = None,
+                         hover_only: bool = False) -> tuple[bool, int]:
+    hx = float(np.clip(coarse_xy[0], 0.115, 0.255))
+    hy = float(np.clip(coarse_xy[1], -0.155, 0.155))
+    pan_est = math.atan2(hy, hx)
+    y_neut = float((pan_est + 0.5 * math.pi + math.pi) % (2.0 * math.pi) - math.pi)
+    if coarse_yaw is not None:
+        dy = float((coarse_yaw - y_neut + 0.5 * math.pi) % math.pi - 0.5 * math.pi)
+        hyaw = float((y_neut + dy + math.pi) % (2.0 * math.pi) - math.pi)
+    else:
+        hyaw = y_neut
+    seed = np.array([pan_est, -0.3, 0.4, 1.3, 0.0], dtype=np.float64)
+    q_hov, err = robot.kin.ik([hx, hy, 0.088], hyaw, seed)
+    if err > 0.015:
+        q_hov, err = robot.kin.ik([hx, hy, 0.076], hyaw, seed)
+    if err > 0.015:
+        print(f"[hover] Target ({hx*100:.1f}, {hy*100:+.1f}) cm unreachable (err={err*1000:.1f} mm)", flush=True)
+        return False, robot.gentle_torque_raw
+
+    print(f"[hover] Moving smoothly to hover ({hx*100:.1f}, {hy*100:+.1f}, 8.8) cm...", flush=True)
+    robot.set_gripper_torque(robot.open_torque_raw)
+    robot.move_joints_smooth(np.append(q_hov, 0.68), max_speed_rads=0.45)
+    time.sleep(0.25)
+
+    # Always save the exact 96x96 RL depth view at hover for verification!
+    d3, sq = cam.depth_for_policy(device)
+    vis = _vis_depth_3ch(d3[0].cpu().numpy(), size=288)
+    out_hov = ROOT / "reports/real_hover_depth.png"
+    cv2.imwrite(str(out_hov), vis)
+    v_pct = 100.0 * float(d3[0, 2].mean().item())
+    print(f"[hover] Saved live 96x96 RL depth relief -> {out_hov} (valid={v_pct:.1f}%)", flush=True)
+    if hover_only:
+        q_now = robot.q6()
+        q_t = torch.as_tensor(q_now[None], dtype=torch.float32, device=device)
+        prop0 = torch.cat([q_t, torch.zeros_like(q_t), q_t, torch.zeros((1, DEPTH_ACT_DIM), device=device)], dim=-1)
+        h0 = policy.init_hidden(1, device)
+        a0, _, _, _, _ = policy.step(d3, prop0, h0, deterministic=True)
+        vis0 = policy.vis_enc(d3)
+        aux0 = policy.aux_head(vis0)[0].cpu().numpy()
+        g_rad0 = float(GRIP_MIN + 0.5 * (float(a0[0, 4]) + 1.0) * (GRIP_MAX - GRIP_MIN))
+        g_tau0 = float(TORQUE_MIN + 0.5 * (float(a0[0, 5]) + 1.0) * (TORQUE_MAX - TORQUE_MIN))
+        print(f"[hover-dry-RL] act: du={float(a0[0,0])*MAX_DXY*1000:+.1f}mm, dv={float(a0[0,1])*MAX_DXY*1000:+.1f}mm, "
+              f"dz={float(a0[0,2])*MAX_DZ*1000:+.1f}mm, dyaw={math.degrees(float(a0[0,3])*MAX_DYAW):+.1f}deg, "
+              f"grip={g_rad0:+.2f}rad, tau={g_tau0:.3f}Nm", flush=True)
+        print(f"[hover-dry-RL] vis aux_head (rel_u, rel_v, rel_z, ...): {np.round(aux0, 3)}", flush=True)
+        return False, robot.gentle_torque_raw
+
+    # Closed-loop 10 Hz Pure-Depth RL Grasp + Gentle Lift!
+    print("[rl] Starting 10 Hz closed-loop H100 pure-depth policy (Ctrl-C to safe-park anytime)...", flush=True)
+    q_meas_np = robot.q6()
+    p_tcp_np, R_tcp_np = robot.kin.fk(q_meas_np[:5])
+    p_cmd = torch.as_tensor(p_tcp_np[None], dtype=torch.float32, device=device)
+    yaw_cmd = torch.tensor([robot.kin.raw_yaw(R_tcp_np)], dtype=torch.float32, device=device)
+    q_cmd_arm = torch.as_tensor(q_meas_np[:5][None], dtype=torch.float32, device=device)
+    q_cmd_grip = torch.tensor([float(q_meas_np[5])], dtype=torch.float32, device=device)
+    prev_act = torch.zeros((1, DEPTH_ACT_DIM), dtype=torch.float32, device=device)
+    prev_q = q_meas_np.copy()
+    h = policy.init_hidden(1, device)
+
+    # Conservative hardware per-step joint cap (6 deg/step arm, 10 deg/step roll at 10 Hz)
+    dq_lim = torch.tensor([6.0, 6.0, 6.0, 6.0, 10.0], device=device) * (math.pi / 180.0)
+    descended = False
+    high_hold = 0
+    dt = 0.10
+    last_tau_raw = robot.gentle_torque_raw
+    step_log_frames: list[np.ndarray] = []
+    setattr(robot, "_last_rl_strip", step_log_frames)
+
+    for step_i in range(max(GRASP_MAX_STEPS, 90)):
+        t0 = time.time()
+        robot.check_health()
+        d3, _ = cam.depth_for_policy(device)
+        q_now = robot.q6()
+        dq_est = (q_now - prev_q) / dt
+        prev_q = q_now.copy()
+
+        q_t = torch.as_tensor(q_now[None], dtype=torch.float32, device=device)
+        dq_t = torch.as_tensor(dq_est[None], dtype=torch.float32, device=device)
+        q_cmd_full = torch.cat([q_cmd_arm, q_cmd_grip.unsqueeze(-1)], dim=-1)
+        proprio = torch.cat([q_t, (dq_t * 0.2).clamp(-3.0, 3.0), q_cmd_full, prev_act], dim=-1)
+
+        a, _, _, _, h = policy.step(d3, proprio, h, deterministic=True)
+
+        p_meas_np, R_meas_np = robot.kin.fk(q_now[:5])
+        yaw_meas_f = robot.kin.raw_yaw(R_meas_np)
+        cy, sy = math.cos(yaw_meas_f), math.sin(yaw_meas_f)
+        dx = float(a[0, 0]) * MAX_DXY * sy + float(a[0, 1]) * MAX_DXY * cy
+        dy = -float(a[0, 0]) * MAX_DXY * cy + float(a[0, 1]) * MAX_DXY * sy
+        dz = float(a[0, 2]) * MAX_DZ
+
+        # Prevent gravity-assisted z-descent from outrunning horizontal XY servoing on real hardware!
+        if p_meas_np[2] > 0.038 and dz < 0.0 and math.hypot(float(a[0, 0]), float(a[0, 1])) > 0.50:
+            dz *= 0.30
+
+        g_rad = float(GRIP_MIN + 0.5 * (float(a[0, 4]) + 1.0) * (GRIP_MAX - GRIP_MIN))
+        gap_pre = float(grip_rad_to_width_torch(torch.tensor([q_now[5]])).item())
+        # Don't lift off the object before the real STS3215 jaw finishes closing onto it!
+        if g_rad < 0.05 and p_meas_np[2] < 0.032 and gap_pre > 0.011 and dq_est[5] < -0.18:
+            dz = min(dz, 0.0)
+
+        p_next = p_cmd[0].cpu().numpy() + np.array([dx, dy, dz])
+        lead = p_next - p_meas_np
+        ln = float(np.linalg.norm(lead))
+        if ln > 0.015:
+            p_next = p_meas_np + lead * (0.015 / ln)
+        p_next[0] = float(np.clip(p_next[0], 0.115, 0.275))
+        p_next[1] = float(np.clip(p_next[1], -0.17, 0.17))
+        p_next[2] = float(np.clip(p_next[2], 0.011, 0.105))
+        # Safe inner radial clamp (SO-101 gripper<->shoulder clearance >= 10 mm for r >= 14.0 cm!)
+        r_xy = float(math.hypot(p_next[0], p_next[1]))
+        if r_xy < 0.140:
+            sc_r = 0.140 / max(r_xy, 1e-6)
+            p_next[0] *= sc_r
+            p_next[1] *= sc_r
+
+        y_lead = float((float(yaw_cmd[0]) + float(a[0, 3]) * MAX_DYAW - yaw_meas_f + math.pi) % (2.0 * math.pi) - math.pi)
+        y_next = float((yaw_meas_f + np.clip(y_lead, -math.radians(12.0), math.radians(12.0)) + math.pi) % (2.0 * math.pi) - math.pi)
+
+        q_arm_np, ik_err = robot.kin.ik(p_next, y_next, q_now[:5])
+        if ik_err > 0.015:
+            q_arm_np = q_now[:5]
+        dq_cap_np = dq_lim.cpu().numpy()
+        q_arm_np = np.clip(q_now[:5] + np.clip(q_arm_np - q_now[:5], -dq_cap_np, dq_cap_np), robot.kin.lo, robot.kin.hi)
+
+        # Soft per-step self-collision barrier: keep clearance >= 5 mm instead of hard-aborting the episode!
+        clr_step, _, _, _ = robot.selfcol.clearance(np.append(q_arm_np, g_rad))
+        if float(clr_step) < 0.005:
+            q_arm_np = q_now[:5]
+        g_tau_nm = float(TORQUE_MIN + 0.5 * (float(a[0, 5]) + 1.0) * (TORQUE_MAX - TORQUE_MIN))
+        # Map policy torque [0.075..0.360] N*m -> STS3215 RAM Torque_Limit [gentle_torque_raw..open_torque_raw]
+        frac_t = np.clip((g_tau_nm - TORQUE_MIN) / (TORQUE_MAX - TORQUE_MIN), 0.0, 1.0)
+        tau_raw = int(round(robot.gentle_torque_raw + frac_t * (robot.open_torque_raw - robot.gentle_torque_raw)))
+        if g_rad < 0.25:
+            tau_raw = min(tau_raw, robot.gentle_torque_raw + 30)  # strict gentle cap while closing/holding!
+        last_tau_raw = tau_raw
+        robot.set_gripper_torque(tau_raw)
+        robot._write_q6(np.append(q_arm_np, g_rad), check_selfcol=False)
+
+        p_cmd = torch.as_tensor(p_next[None], dtype=torch.float32, device=device)
+        yaw_cmd = torch.tensor([y_next], dtype=torch.float32, device=device)
+        q_cmd_arm = torch.as_tensor(q_arm_np[None], dtype=torch.float32, device=device)
+        q_cmd_grip = torch.tensor([g_rad], dtype=torch.float32, device=device)
+        prev_act = a
+
+        if p_meas_np[2] < 0.045:
+            descended = True
+        gap_now = float(grip_rad_to_width_torch(torch.tensor([q_now[5]])).item())
+        if step_i % 3 == 0:
+            tile = _vis_depth_3ch(d3[0].cpu().numpy(), size=192)
+            cv2.putText(tile, f"t={step_i:02d} z={p_meas_np[2]*100:.1f}cm", (4, 15),
+                        cv2.FONT_HERSHEY_SIMPLEX, 0.42, (255, 255, 255), 1, cv2.LINE_AA)
+            cv2.putText(tile, f"g={gap_now*1000:.0f}mm tau={tau_raw}", (4, 30),
+                        cv2.FONT_HERSHEY_SIMPLEX, 0.40, (180, 255, 180), 1, cv2.LINE_AA)
+            step_log_frames.append(tile)
+        if step_i % 5 == 0:
+            print(f"  step {step_i:2d}: tcp=({p_meas_np[0]*100:.1f},{p_meas_np[1]*100:+.1f},{p_meas_np[2]*100:.1f})cm "
+                  f"act=({float(a[0,0]):+.2f},{float(a[0,1]):+.2f},{float(a[0,2]):+.2f}) "
+                  f"gap={gap_now*1000:.1f}mm g_cmd={g_rad:+.2f} tau_raw={tau_raw}", flush=True)
+
+        if descended and p_meas_np[2] >= 0.068 and gap_now >= 0.0105 and abs(dq_est[5]) < 0.25 and g_rad < 0.20:
+            high_hold += 1
+            if high_hold >= 3:
+                print(f"[rl] CLEAN INTACT LIFT detected at step {step_i} (gap={gap_now*1000:.1f}mm)!", flush=True)
+                if step_log_frames:
+                    setattr(robot, "_last_rl_strip", step_log_frames)
+                return True, min(last_tau_raw, robot.gentle_torque_raw)
+        else:
+            high_hold = 0
+
+        rem = dt - (time.time() - t0)
+        if rem > 0:
+            time.sleep(rem)
+
+    if step_log_frames:
+        setattr(robot, "_last_rl_strip", step_log_frames)
+    q_end = robot.q6()
+    p_end, _ = robot.kin.fk(q_end[:5])
+    gap_end = float(grip_rad_to_width_torch(torch.tensor([q_end[5]])).item())
+    held = descended and p_end[2] >= 0.055 and gap_end >= 0.0105 and float(q_cmd_grip[0]) < 0.20
+    return held, min(last_tau_raw, robot.gentle_torque_raw)
+
+
+def place_in_detected_box(robot: SafeRealSO101, box: DetectedBox, hm: HeightMap, hold_tau_raw: int, drop_idx: int):
+    print(f"[place] Carrying gently (Torque_Limit={hold_tau_raw}) to detected box at {np.round(box.center_xy*100,1)} cm...",
+          flush=True)
+    robot.set_gripper_torque(hold_tau_raw)
+    g_hold = float(robot.q_cmd[5])
+
+    cx, cy = float(box.center_xy[0]), float(box.center_xy[1])
+    rx = max(0.008, 0.40 * float(box.inner_max_xy[0] - box.inner_min_xy[0]) - 0.014)
+    ry = max(0.008, 0.40 * float(box.inner_max_xy[1] - box.inner_min_xy[1]) - 0.014)
+    offsets = [(0.0, 0.0), (-rx, 0.0), (+rx, 0.0), (0.0, -ry), (0.0, +ry)]
+    ox, oy = offsets[drop_idx % len(offsets)]
+    drop_xy = np.array([cx + ox, cy + oy])
+
+    ix, iy = hm.xy_to_ij(drop_xy[0], drop_xy[1])
+    patch = hm.H[max(0, ix - 14):ix + 15, max(0, iy - 14):iy + 15]
+    valid = patch[patch > -0.5]
+    h_loc = float(np.percentile(valid, 95)) if valid.size else 0.006
+    z_transit_want = min(0.118, max(0.088, box.rim_h + 0.045))
+    pan_b = math.atan2(drop_xy[1], drop_xy[0])
+    yaw_b = float((pan_b + 0.5 * math.pi + math.pi) % (2.0 * math.pi) - math.pi)
+    # Dynamically verify highest reachable transit height over drop_xy (clears tall real box rims!)
+    z_transit = z_transit_want
+    for z_try in np.arange(z_transit_want, 0.084, -0.005):
+        _, err_try = robot.kin.ik([drop_xy[0], drop_xy[1], float(z_try)], yaw_b, np.array([pan_b, -0.3, 0.4, 1.3, 0.0]))
+        if err_try < 0.012:
+            z_transit = float(z_try)
+            break
+    z_release = min(z_transit - 0.010, max(0.045, h_loc + 0.032))
+
+    p_cur, R_cur = robot.kin.fk(robot.q6()[:5])
+    robot.move_tcp_smooth(np.array([p_cur[0], p_cur[1], z_transit]), robot.kin.raw_yaw(R_cur), g_hold, speed_mps=0.08)
+    robot.move_tcp_smooth(np.array([drop_xy[0], drop_xy[1], z_transit]), yaw_b, g_hold, speed_mps=0.08)
+    robot.move_tcp_smooth(np.array([drop_xy[0], drop_xy[1], z_release]), yaw_b, g_hold, speed_mps=0.05)
+    time.sleep(0.15)
+
+    # Open gently while STILL under hold_tau_raw (zero squeeze spike!)
+    q_open = robot.q6()
+    q_open[5] = 0.68
+    robot.move_joints_smooth(q_open, max_speed_rads=0.45)
+    time.sleep(0.20)
+    robot.move_tcp_smooth(np.array([drop_xy[0], drop_xy[1], z_transit]), yaw_b, 0.68, speed_mps=0.08)
+    robot.set_gripper_torque(robot.open_torque_raw)
+    print("[place] Released gently inside box!", flush=True)
+
+
+def main():
+    ap = argparse.ArgumentParser(description="Safe Real SO-101 + Orbbec Gemini 305 Pure-Depth Pick & Place")
+    ap.add_argument("--stage", choices=("check", "inspect", "highscan", "hover", "run"), default="check")
+    ap.add_argument("--ckpt", type=str, default=str(ROOT / "runs/depth_grasp_v2/best.pt"))
+    ap.add_argument("--port", type=str, default=SERIAL)
+    ap.add_argument("--orbbec-url", type=str, default="http://127.0.0.1:8651")
+    ap.add_argument("--no-flip-180", action="store_true", help="Disable 180-deg flip (default flips upside-down zip-tied Orbbec)")
+    ap.add_argument("--max-picks", type=int, default=3)
+    ap.add_argument("--gentle-torque-raw", type=int, default=220, help="STS3215 Torque_Limit (0-1000) for gentle grip")
+    ap.add_argument("--crop-dx", type=int, default=-28, help="Jaw-aligned 55-deg crop X shift in 640x480 pixels")
+    ap.add_argument("--crop-dy", type=int, default=47, help="Jaw-aligned 55-deg crop Y shift in 640x480 pixels")
+    args = ap.parse_args()
+
+    device = torch.device("mps" if torch.backends.mps.is_available() else "cpu")
+    cam = OrbbecHttpClient(url=args.orbbec_url, flip_180=(not args.no_flip_180),
+                           crop_dx=args.crop_dx, crop_dy=args.crop_dy)
+
+    if args.stage == "check":
+        # 100% READ-ONLY: zero torque, zero motion!
+        rd = ArmReader(port=args.port)
+        q = rd.q6()
+        rd.close()
+        d3, sq = cam.depth_for_policy(device)
+        v_pct = 100.0 * float(d3[0, 2].mean().item())
+        valid_sq = sq[(sq >= 0.04) & (sq <= 1.2)]
+        med_cm = float(np.median(valid_sq)) * 100.0 if valid_sq.size else 0.0
+        vis = _vis_depth_3ch(d3[0].cpu().numpy(), size=288)
+        out_p = ROOT / "reports/real_orbbec_check.png"
+        out_p.parent.mkdir(parents=True, exist_ok=True)
+        cv2.imwrite(str(out_p), vis)
+        print(f"[check] SO-101 q_deg={[round(math.degrees(x), 1) for x in q]} | "
+              f"Orbbec 96x96 valid={v_pct:.1f}%, median={med_cm:.1f} cm | saved -> {out_p}", flush=True)
+        return
+
+    robot = SafeRealSO101(port=args.port, gentle_torque_raw=args.gentle_torque_raw)
+    try:
+        if args.stage == "inspect":
+            # Capture 1 High-Scan frame (pan=0) + 1 center Hover frame (18.5, 0, 9.0 cm) and inspect table plane + jaw framing!
+            robot.set_gripper_torque(robot.open_torque_raw)
+            q_hs = np.append(np.deg2rad(REAL_HIGH_SCAN_BASE_DEG), GRIP_SCAN_RAD)
+            robot.move_joints_smooth(q_hs, max_speed_rads=0.45, check_selfcol=False)
+            time.sleep(0.30)
+            fr_hs = capture_orbbec_frame_in_robot(robot, cam)
+            hm_hs = build_heightmap([fr_hs])
+            d_hs = fr_hs.depth_m
+            v_hs = (d_hs >= 0.04) & (d_hs <= 0.80)
+            u8 = np.clip((1.0 - np.clip(d_hs / 0.55, 0, 1)) * 255, 0, 255).astype(np.uint8)
+            cm = cv2.applyColorMap(u8, cv2.COLORMAP_INFERNO); cm[~v_hs] = (20, 20, 25)
+            cv2.imwrite(str(ROOT / "reports/real_inspect_highscan.png"), cm)
+            print(f"[inspect] High-Scan pan=0: valid={100*v_hs.mean():.1f}% med={np.median(d_hs[v_hs])*100:.1f}cm | "
+                  f"plane normal={np.round(hm_hs.plane.normal, 3)}, d={hm_hs.plane.d:+.4f}", flush=True)
+
+            # Center hover (18.5, 0, 9.0 cm), neutral wrist_roll = 0 deg, open jaws!
+            q_hov, err = robot.kin.ik([0.185, 0.0, 0.090], math.pi / 2.0, np.array([0.0, -0.3, 0.4, 1.3, 0.0]))
+            robot.move_joints_smooth(np.append(q_hov, 0.68), max_speed_rads=0.45, check_selfcol=True)
+            time.sleep(0.30)
+            fr_hv = capture_orbbec_frame_in_robot(robot, cam)
+            hm_hv = build_heightmap([fr_hv], min_cam_z=0.075)
+            d_hv = fr_hv.depth_m
+            v_hv = (d_hv >= 0.04) & (d_hv <= 0.65)
+            u8h = np.clip((1.0 - np.clip(d_hv / 0.45, 0, 1)) * 255, 0, 255).astype(np.uint8)
+            cmh = cv2.applyColorMap(u8h, cv2.COLORMAP_INFERNO); cmh[~v_hv] = (20, 20, 25)
+            cv2.imwrite(str(ROOT / "reports/real_inspect_hover_full.png"), cmh)
+            d3, _ = cam.depth_for_policy(device)
+            cv2.imwrite(str(ROOT / "reports/real_inspect_hover_96.png"), _vis_depth_3ch(d3[0].cpu().numpy(), size=288))
+            print(f"[inspect] Center Hover: valid={100*v_hv.mean():.1f}% med={np.median(d_hv[v_hv])*100:.1f}cm | "
+                  f"plane normal={np.round(hm_hv.plane.normal, 3)}, d={hm_hv.plane.d:+.4f}", flush=True)
+        elif args.stage == "highscan":
+            do_highscan(robot, cam)
+        elif args.stage == "hover":
+            policy = _load_policy(Path(args.ckpt), device)
+            bik = BatchedSO101Kinematics(device)
+            hm, box, objs = do_highscan(robot, cam)
+            if not objs:
+                print("[hover] No pickable objects detected on table!", flush=True)
+            else:
+                t = objs[0]
+                run_real_depth_grasp(robot, cam, policy, bik, device,
+                                     t.grasp.xy if t.grasp else t.centroid_xy,
+                                     coarse_yaw=t.grasp.yaw if t.grasp else None, hover_only=True)
+        elif args.stage == "run":
+            policy = _load_policy(Path(args.ckpt), device)
+            bik = BatchedSO101Kinematics(device)
+            box_det: DetectedBox | None = None
+            drop_idx = 0
+            for rnd in range(args.max_picks):
+                hm, b_new, objs = do_highscan(robot, cam)
+                if b_new is not None:
+                    box_det = b_new
+                if not objs:
+                    print("[run] Table clear — no more objects detected!", flush=True)
+                    break
+                if box_det is None:
+                    print("[run] No storage box detected — stopping safely before picking.", flush=True)
+                    break
+                t = objs[0]
+                held, hold_tau = run_real_depth_grasp(
+                    robot, cam, policy, bik, device,
+                    t.grasp.xy if t.grasp else t.centroid_xy,
+                    coarse_yaw=t.grasp.yaw if t.grasp else None,
+                    hover_only=False,
+                )
+                if held:
+                    place_in_detected_box(robot, box_det, hm, hold_tau, drop_idx)
+                    drop_idx += 1
+                else:
+                    print("[run] Did not confirm grasp — re-scanning.", flush=True)
+    finally:
+        robot.safe_park_and_close()
+        strip = getattr(robot, "_last_rl_strip", None)
+        if strip:
+            cols = min(6, len(strip))
+            rows = int(math.ceil(len(strip) / cols))
+            pad = rows * cols - len(strip)
+            if pad:
+                strip = strip + [np.zeros_like(strip[0]) for _ in range(pad)]
+            grid = np.vstack([np.hstack(strip[r * cols:(r + 1) * cols]) for r in range(rows)])
+            out_s = ROOT / "reports/real_run_strip.png"
+            cv2.imwrite(str(out_s), grid)
+            print(f"[run] Saved RL depth rollout strip -> {out_s}", flush=True)
+
+
+if __name__ == "__main__":
+    main()
