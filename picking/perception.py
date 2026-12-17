@@ -544,6 +544,321 @@ def detect_objects_and_grasps(
     return objects
 
 
+def detect_clutter_grasps(
+    hm: HeightMap,
+    box: DetectedBox | None,
+    min_h: float = 0.008,
+    max_jaw_width_m: float = 0.038,
+    pad_thickness_m: float = 0.013,
+    pad_half_len_m: float = 0.0085,
+    clear_margin_m: float = 0.004,
+    max_candidates: int = 12,
+) -> list[GraspCandidate]:
+    """Clutter- & wide-object-proof local antipodal grasp finder directly on the pure-depth heightmap.
+
+    Unlike connected-component-only segmentation (which merges touching toys and rejects >5 cm wide hollow
+    toys like rings, bowls, or tabbed stands), this scans local 1D contiguous cross-sections across ALL
+    reachable foreground peaks, rims, handles, and tabs — checking full bilateral pad clearance against the
+    entire heightmap so piles of up to 10 touching items peel cleanly from the outside-in & top-down!
+    """
+    H = hm.H
+    nx, ny = H.shape
+    fg = H > min_h
+    if box is not None:
+        fg = fg & (~box.mask)
+
+    # Reject tall elongated straight walls (unmasked box edges / background walls > 6 cm tall & > 11 cm long)
+    # and record height-weighted CoM of compact isolated components (<= 65 cm^2) for balanced antipodal scoring!
+    lab_raw, n_raw = label(fg)
+    comp_coms: dict[int, np.ndarray] = {}
+    for k in range(1, n_raw + 1):
+        m_k = lab_raw == k
+        cnt_k = int(m_k.sum())
+        if cnt_k < 24:
+            fg[m_k] = False
+            continue
+        cs = np.argwhere(m_k)
+        span = (cs.max(axis=0) - cs.min(axis=0) + 1) * hm.res
+        ls = max(float(span[0]), float(span[1]))
+        ss = max(1e-3, min(float(span[0]), float(span[1])))
+        hk = float(np.percentile(H[m_k], 95))
+        if hk > 0.058 and (ls > 0.105 or ls / ss > 2.4):
+            fg[m_k] = False
+            continue
+        area_k_cm2 = cnt_k * (hm.res * 100.0) ** 2
+        if area_k_cm2 <= 65.0:
+            xy_k = hm.ij_to_xy(cs)
+            w_k = np.maximum(H[m_k], 0.002)
+            comp_coms[k] = (xy_k * w_k[:, None]).sum(axis=0) / float(w_k.sum())
+
+    fg_cells = np.argwhere(fg)
+    if len(fg_cells) < 20:
+        return []
+    fg_xy = hm.ij_to_xy(fg_cells)
+    fg_h = H[fg]
+
+    # Keep only reachable foreground points as candidate centers
+    r_arr = np.hypot(fg_xy[:, 0], fg_xy[:, 1])
+    reach_m = (
+        (fg_xy[:, 0] >= PICK_X[0]) & (fg_xy[:, 0] <= PICK_X[1]) &
+        (fg_xy[:, 1] >= PICK_Y[0]) & (fg_xy[:, 1] <= PICK_Y[1]) &
+        (r_arr >= 0.135) & (r_arr <= PICK_R[1])
+    )
+    cand_xy = fg_xy[reach_m]
+    cand_h = fg_h[reach_m]
+    if len(cand_xy) < 8:
+        return []
+
+    # Sample up to 110 spatially diverse candidate centers (biased toward higher ridges/tabs/rims!)
+    order_h = np.argsort(-cand_h)
+    centers: list[np.ndarray] = []
+    for idx in order_h:
+        p = cand_xy[idx]
+        if all((p[0] - c[0]) ** 2 + (p[1] - c[1]) ** 2 >= (0.011 ** 2) for c in centers):
+            centers.append(p)
+            if len(centers) >= 110:
+                break
+
+    # Pre-extract all elevated cells (including box walls!) for fast local collision checks
+    obs_mask = H > 0.004
+    obs_cells = np.argwhere(obs_mask)
+    obs_xy = hm.ij_to_xy(obs_cells)
+    obs_h_all = H[obs_mask]
+
+    yaws = np.linspace(-0.5 * np.pi, 0.5 * np.pi, 12, endpoint=False)
+    raw: list[GraspCandidate] = []
+
+    for c0 in centers:
+        rel = obs_xy - c0[None, :]
+        near = (rel[:, 0] ** 2 + rel[:, 1] ** 2) <= (0.052 ** 2)
+        if not np.any(near):
+            continue
+        r_loc = rel[near]
+        h_loc = obs_h_all[near]
+
+        for psi in yaws:
+            cp, sp = float(np.cos(psi)), float(np.sin(psi))
+            v = r_loc[:, 0] * cp + r_loc[:, 1] * sp
+            u = -r_loc[:, 0] * sp + r_loc[:, 1] * cp
+
+            in_corr = np.abs(v) <= pad_half_len_m
+            local_band = in_corr & (np.abs(u) <= 0.028) & (h_loc >= min_h)
+            if int(np.sum(local_band)) < 6:
+                continue
+
+            # Find local contiguous 1D ridge/rim/tab containing u=0 (bin=2.5 mm)
+            u_vals = u[local_band]
+            h_vals = h_loc[local_band]
+            h_peak_loc = float(np.percentile(h_vals, 90))
+            # Slice at upper half of local feature so a raised tab on a wide flat base splits cleanly from the base!
+            z_feat = max(min_h, h_peak_loc - 0.016) if h_peak_loc > 0.024 else min_h
+            u_feat = u_vals[h_vals >= z_feat]
+            if len(u_feat) < 4:
+                continue
+
+            nb = 23
+            bins = np.clip(np.floor((u_feat + 0.028) / 0.0025).astype(np.int32), 0, nb - 1)
+            occ_b = np.zeros(nb, dtype=bool)
+            occ_b[bins] = True
+            b0 = 11
+            if not occ_b[b0]:
+                occ_idx = np.where(occ_b)[0]
+                if len(occ_idx) == 0:
+                    continue
+                b0 = int(occ_idx[np.argmin(np.abs(occ_idx - 11))])
+                if abs(b0 - 11) > 2:
+                    continue
+            lo_b, hi_b = b0, b0
+            while lo_b > 0 and occ_b[lo_b - 1]:
+                lo_b -= 1
+            while hi_b < nb - 1 and occ_b[hi_b + 1]:
+                hi_b += 1
+
+            u_min = -0.028 + lo_b * 0.0025
+            u_max = -0.028 + (hi_b + 1) * 0.0025
+            w = u_max - u_min
+            if not (0.007 <= w <= max_jaw_width_m):
+                continue
+
+            u_mid = 0.5 * (u_min + u_max)
+            u_dir = np.array([-sp, cp])
+            g_xy = c0 + u_mid * u_dir
+            if not _is_reachable_xy(g_xy) or float(np.hypot(g_xy[0], g_xy[1])) < 0.138:
+                continue
+            if box is not None:
+                bi, bj = hm.xy_to_ij(float(g_xy[0]), float(g_xy[1]))
+                if 0 <= bi < nx and 0 <= bj < ny and box.mask[bi, bj]:
+                    continue
+                # Hard 1.4 cm outer box-wall exclusion zone so box rims never leak in while nearby toys stay pickable!
+                if (
+                    (box.outer_min_xy[0] - 0.014 <= g_xy[0] <= box.outer_max_xy[0] + 0.014)
+                    and (box.outer_min_xy[1] - 0.014 <= g_xy[1] <= box.outer_max_xy[1] + 0.014)
+                ):
+                    continue
+
+            in_pinch = in_corr & (u >= u_min) & (u <= u_max) & (h_loc >= z_feat)
+            if int(np.sum(in_pinch)) < 5:
+                continue
+            h_pinch = float(np.percentile(h_loc[in_pinch], 92))
+            if h_pinch < min_h or h_pinch > 0.052:
+                continue
+
+            if h_pinch <= 0.024:
+                h_tcp = 0.0140
+            else:
+                h_tcp = float(np.clip(h_pinch - 0.010, 0.0140, min(0.036, h_pinch - 0.007)))
+            pad_bot_h = max(0.003, h_tcp - 0.0095)
+
+            # Bilateral pad collision check against the FULL heightmap (neighbors, wide bases, box walls!)
+            uc = u - u_mid
+            hw = 0.5 * w
+            open_half = hw + clear_margin_m + 0.003
+            pad_corr = np.abs(v) <= (pad_half_len_m + 0.002)
+            in_lpad = pad_corr & (uc >= -(open_half + pad_thickness_m)) & (uc <= -(hw + 0.002))
+            in_rpad = pad_corr & (uc >= (hw + 0.002)) & (uc <= (open_half + pad_thickness_m))
+            obs_p = h_loc[in_lpad | in_rpad]
+            if obs_p.size >= 4 and float(np.percentile(obs_p, 92)) > pad_bot_h + 0.004:
+                continue
+
+            # Extra outer clearance bonus (peels outer/isolated items & open rims first!)
+            extra_band = pad_corr & (
+                ((uc >= -(open_half + pad_thickness_m + 0.012)) & (uc < -(open_half + pad_thickness_m))) |
+                ((uc > (open_half + pad_thickness_m)) & (uc <= (open_half + pad_thickness_m + 0.012)))
+            )
+            extra_obs = h_loc[extra_band]
+            extra_clear = 0.012 if (extra_obs.size < 4 or float(np.percentile(extra_obs, 92)) <= pad_bot_h + 0.005) else 0.0
+
+            expected = max(1.0, (2.0 * pad_half_len_m * w) / (hm.res ** 2))
+            fill = min(1.0, float(np.sum(in_pinch)) / expected)
+            if fill < 0.30:
+                continue
+
+            # Antipodal parallel-wall & bilateral face coverage check along finger length `v`!
+            # Rejects slippery tapered corners/wedges (like scissors tips or Beyblade edges) in favor of parallel opposite sides!
+            u_p = u[in_pinch]
+            v_p = v[in_pinch]
+            u_p_min, u_p_max = float(np.min(u_p)), float(np.max(u_p))
+            n_sl = 5
+            v_edges = np.linspace(-pad_half_len_m, pad_half_len_m, n_sl + 1)
+            sl_v, sl_lo, sl_hi, sl_w = [], [], [], []
+            for si in range(n_sl):
+                sm = (v_p >= v_edges[si]) & (v_p <= v_edges[si + 1])
+                if int(np.sum(sm)) >= 1:
+                    lo_s, hi_s = float(np.min(u_p[sm])), float(np.max(u_p[sm]))
+                    sl_v.append(0.5 * (v_edges[si] + v_edges[si + 1]))
+                    sl_lo.append(lo_s)
+                    sl_hi.append(hi_s)
+                    sl_w.append(hi_s - lo_s)
+            if len(sl_v) < 2:
+                continue
+            sl_v_a = np.asarray(sl_v)
+            sl_lo_a = np.asarray(sl_lo)
+            sl_hi_a = np.asarray(sl_hi)
+            sl_w_a = np.asarray(sl_w)
+            tol_edge = max(0.0045, 0.22 * w)
+            face_cov = float(np.mean((sl_lo_a <= u_p_min + tol_edge) & (sl_hi_a >= u_p_max - tol_edge))) * (len(sl_v) / float(n_sl))
+            if len(sl_v) >= 3:
+                vc = sl_v_a - sl_v_a.mean()
+                denom = float(np.sum(vc * vc)) + 1e-9
+                s_lo = float(np.sum(vc * (sl_lo_a - sl_lo_a.mean())) / denom)
+                s_hi = float(np.sum(vc * (sl_hi_a - sl_hi_a.mean())) / denom)
+                taper = abs(float(np.sum(vc * (sl_w_a - sl_w_a.mean())) / denom))
+                skew = 0.5 * (abs(s_lo) + abs(s_hi))
+            else:
+                taper = 0.25
+                skew = 0.20
+            if taper > 0.65 or face_cov < 0.25:
+                continue
+            parallel_score = float(np.exp(-3.0 * taper - 1.2 * skew))
+
+            # Local CoM balance bonus for isolated items (avoids tipping off-center edge picks!)
+            gi_c, gj_c = hm.xy_to_ij(float(g_xy[0]), float(g_xy[1]))
+            d_com = 0.0
+            if 0 <= gi_c < nx and 0 <= gj_c < ny:
+                cid = int(lab_raw[gi_c, gj_c])
+                if cid in comp_coms:
+                    d_com = float(np.linalg.norm(g_xy - comp_coms[cid]))
+
+            d_ws = float(np.linalg.norm(g_xy - np.array([0.195, 0.0])))
+            w_score = 1.0 - max(0.0, w - 0.024) / 0.035
+            score = (
+                2.4 * parallel_score
+                + 1.6 * face_cov
+                + 1.4 * fill
+                + 0.7 * w_score
+                + 0.8 * (extra_clear / 0.012)
+                + 0.6 * min(1.0, h_pinch / 0.024)
+                - 9.0 * d_com
+                - 1.5 * d_ws
+            )
+            z_table = hm.plane.z_at(float(g_xy[0]), float(g_xy[1]))
+            open_w = float(np.clip(w + 0.020, 0.034, 0.062))
+            raw.append(GraspCandidate(
+                xy=g_xy.copy(),
+                z_grasp=z_table + h_tcp,
+                h_top=h_pinch,
+                yaw=float(psi),
+                width_m=float(w),
+                open_width_m=open_w,
+                score=float(score),
+                obj_id=0,
+                area_cm2=float(w * 2.0 * pad_half_len_m * 1e4),
+                pad_clear_m=float(extra_clear),
+            ))
+
+    if not raw:
+        return []
+    raw.sort(key=lambda g: -g.score)
+    selected: list[GraspCandidate] = []
+    for g in raw:
+        if all(float(np.linalg.norm(g.xy - s.xy)) >= 0.024 for s in selected):
+            g.obj_id = len(selected) + 1
+            selected.append(g)
+            if len(selected) >= max_candidates:
+                break
+    return selected
+
+
+def choose_box_drop_xy(hm: HeightMap, box: DetectedBox, margin_m: float = 0.022) -> tuple[np.ndarray, float]:
+    """Heightmap-guided 10-item box packing: pick the LOWEST reachable interior pocket inside `box`."""
+    H = hm.H
+    nx, ny = H.shape
+    i0, j0 = hm.xy_to_ij(float(box.inner_min_xy[0] + margin_m), float(box.inner_min_xy[1] + margin_m))
+    i1, j1 = hm.xy_to_ij(float(box.inner_max_xy[0] - margin_m), float(box.inner_max_xy[1] - margin_m))
+    i0, i1 = max(0, min(i0, nx - 1)), max(0, min(i1, nx - 1))
+    j0, j1 = max(0, min(j0, ny - 1)), max(0, min(j1, ny - 1))
+    if i1 <= i0 + 2 or j1 <= j0 + 2:
+        return box.center_xy.copy(), 0.010
+
+    sub = H[i0:i1 + 1, j0:j1 + 1]
+    # Treat unseen cavity bottom cells as low (0.005 m) so stereo shadows near walls don't look "tall"
+    sub_fill = np.where(sub > -0.5, np.clip(sub, 0.0, 0.12), 0.008).astype(np.float32)
+    # 3.5 cm x 3.5 cm footprint average finds the roomiest lowest pocket for the next toy!
+    k_sz = max(3, int(round(0.035 / hm.res)) | 1)
+    smooth = cv2.blur(sub_fill, (k_sz, k_sz), borderType=cv2.BORDER_REPLICATE)
+
+    best_xy = box.center_xy.copy()
+    best_h = float("inf")
+    best_cost = float("inf")
+    for ii in range(0, smooth.shape[0], 2):
+        for jj in range(0, smooth.shape[1], 2):
+            xy = hm.ij_to_xy(np.array([i0 + ii, j0 + jj]))
+            r = float(np.hypot(xy[0], xy[1]))
+            if not (0.130 <= r <= 0.275):
+                continue
+            h_est = float(smooth[ii, jj])
+            # Slight tie-breaker toward box center so items stay well clear of walls
+            d_ctr = float(np.linalg.norm(xy - box.center_xy))
+            cost = h_est + 0.06 * d_ctr
+            if cost < best_cost:
+                best_cost = cost
+                best_h = h_est
+                best_xy = xy
+    if not np.isfinite(best_h):
+        return box.center_xy.copy(), 0.010
+    return best_xy, best_h
+
+
 def render_heightmap_hud(hm: HeightMap, box: DetectedBox | None,
                          objects: list[DetectedObject], selected_id: int | None = None,
                          scale: int = 3) -> np.ndarray:

@@ -60,25 +60,50 @@ def width_to_grip_rad_torch(width_m: torch.Tensor) -> torch.Tensor:
 
 
 def corrupt_depth_only_torch(depth_m: torch.Tensor, randomize: bool = True) -> torch.Tensor:
-    """Raw (B, H, W) float32 metric depth -> (B, 2, H, W) realistic Orbbec Gemini 305 depth + valid mask (ZERO RGB!)."""
+    """Raw (B, H, W) float32 metric depth -> (B, 3, H, W) realistic Orbbec Gemini 305 depth + relief + valid (ZERO RGB!)."""
     B, H, W = depth_m.shape
     dev = depth_m.device
     d = depth_m.clone()
     valid = torch.isfinite(d) & (d >= 0.04) & (d <= 0.65)
 
+    # Realistic active-stereo IR baseline occlusion shadow (train=randomized, eval=nominal 24 mm Orbbec Gemini 305!)
+    fx_px = float(W) / (2.0 * math.tan(math.radians(55.0 * 0.5)))  # ~92.2 px at 96x96
+    d_safe = torch.where(valid, d, torch.full_like(d, 0.50)).clamp(min=0.045)
+    inv_d = 1.0 / d_safe
     if randomize:
-        # Depth-edge stereo dropout
-        gx = torch.abs(d[:, :, 1:] - d[:, :, :-1])
-        gy = torch.abs(d[:, 1:, :] - d[:, :-1, :])
-        valid[:, :, 1:] &= gx < 0.020
-        valid[:, 1:, :] &= gy < 0.020
+        baseline = torch.empty((B, 1, 1), device=dev).uniform_(0.016, 0.032)
+        sh_right = (torch.rand(B, device=dev) < 0.85).view(B, 1, 1)
+    else:
+        baseline = torch.full((B, 1, 1), 0.024, device=dev)
+        sh_right = torch.ones((B, 1, 1), dtype=torch.bool, device=dev)
+    for s in (1, 2, 3, 5, 8, 12, 16):
+        if s >= W:
+            break
+        disp_r = fx_px * baseline * (inv_d[:, :, :-s] - inv_d[:, :, s:])
+        occ_r = valid[:, :, :-s] & (d_safe[:, :, :-s] < d_safe[:, :, s:] - 0.014) & (disp_r >= float(s) - 0.8)
+        valid[:, :, s:] &= ~(occ_r & sh_right)
+        if randomize:
+            disp_l = fx_px * baseline * (inv_d[:, :, s:] - inv_d[:, :, :-s])
+            occ_l = valid[:, :, s:] & (d_safe[:, :, s:] < d_safe[:, :, :-s] - 0.014) & (disp_l >= float(s) - 0.8)
+            valid[:, :, :-s] &= ~(occ_l & (~sh_right))
 
-        # Global small depth bias (+-2 mm) + quadratic stereo range noise (~0.8-1.4 mm at 20 cm)
-        bias = torch.empty((B, 1, 1), device=dev).uniform_(-0.002, 0.002)
-        sigma = 0.0010 * torch.clamp((d / 0.20) ** 2, 0.25, 4.0)
+    # Depth-edge stereo dropout (always present on active-stereo Orbbec!)
+    gx = torch.abs(d[:, :, 1:] - d[:, :, :-1])
+    gy = torch.abs(d[:, 1:, :] - d[:, :-1, :])
+    valid[:, :, 1:] &= gx < 0.020
+    valid[:, 1:, :] &= gy < 0.020
+
+    if randomize:
+        # Global small depth bias (+-3 mm) + quadratic stereo range noise (~0.8-1.6 mm at 20 cm)
+        bias = torch.empty((B, 1, 1), device=dev).uniform_(-0.003, 0.003)
+        sigma = 0.0011 * torch.clamp((d / 0.20) ** 2, 0.25, 4.0)
         d = d + bias + torch.randn_like(d) * sigma
 
-        # Glossy-ornament / specular IR dropout blobs (45% of frames get 1-2 small zero-depth holes)
+        # Sparse active-stereo table speckles (0-1.5% random dropped pixels)
+        speck_p = torch.empty((B, 1, 1), device=dev).uniform_(0.0, 0.015)
+        valid &= torch.rand((B, H, W), device=dev) >= speck_p
+
+        # Glossy / specular IR dropout blobs (45% of frames get 1 small zero-depth hole)
         has_hole = torch.rand(B, device=dev) < 0.45
         if has_hole.any():
             yy = torch.linspace(0, H - 1, H, device=dev).view(1, H, 1)
@@ -90,10 +115,13 @@ def corrupt_depth_only_torch(depth_m: torch.Tensor, randomize: bool = True) -> t
             valid &= ~(hole & has_hole.view(B, 1, 1))
 
     d_norm = torch.where(valid, (d / 0.45).clamp(0.0, 1.3), torch.zeros_like(d))
-    # Pure depth-only local relief channel: (frame_75th_pct_depth - depth) / 0.05 m!
-    # Zero RGB, zero extrinsics; makes 10 mm flat pierniki pop 10x stronger (+0.20 vs +0.022) regardless of z!
-    d_for_q = torch.where(valid, d, torch.full_like(d, 0.30))
-    d_bg = torch.quantile(d_for_q.flatten(1), 0.75, dim=1).view(B, 1, 1)
+    # Exact valid-only 75th-percentile background depth (100% parity with real_depth_pick.py — works on CUDA/MPS/CPU!)
+    d_flat = torch.where(valid, d, torch.full_like(d, 10.0)).flatten(1)
+    d_sorted, _ = torch.sort(d_flat, dim=1)
+    n_val = valid.flatten(1).sum(dim=1)
+    q_idx = (0.75 * (n_val - 1).clamp(min=0).float()).long().clamp(max=H * W - 1)
+    d_bg_raw = d_sorted.gather(1, q_idx.unsqueeze(1)).view(B, 1, 1)
+    d_bg = torch.where((n_val > 20).view(B, 1, 1), d_bg_raw, torch.full_like(d_bg_raw, 0.18))
     d_relief = torch.where(valid, ((d_bg - d) / 0.05).clamp(-1.0, 1.0), torch.zeros_like(d))
     return torch.stack([d_norm, d_relief, valid.float()], dim=1)
 

@@ -47,6 +47,7 @@ WARP_MODEL_FIELDS = [
     "geom_size", "geom_rbound", "geom_aabb", "geom_friction",
     "geom_pos", "geom_quat", "geom_rgba",
     "body_mass", "body_inertia", "body_ipos", "body_gravcomp",
+    "body_invweight0", "dof_invweight0",
     "actuator_forcerange",
     "cam_pos", "cam_quat", "cam_fovy",
     "light_pos", "light_dir", "light_diffuse", "light_ambient",

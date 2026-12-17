@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import argparse
 from collections import deque
+import contextlib
 import json
 import math
 from pathlib import Path
@@ -46,11 +47,20 @@ from picking.rl.grasp_env import (
     CpuGraspLiftEnv,
     WarpGraspLiftEnv,
 )
+from picking.rl.grasp_env_v3 import (
+    GRASP_V3_MAX_STEPS,
+    CpuGraspLiftEnvV3,
+    SubprocCpuGraspEnvV3,
+    WarpGraspLiftEnvV3,
+)
 
 
 def parse_args():
     p = argparse.ArgumentParser(description="H100 Depth-Only Grasp+Lift RL Trainer")
+    p.add_argument("--env", choices=("v2", "v3"), default="v2",
+                   help="v2=ornaments/pierniki (3 slots), v3=GSO+procedural 4-10 item clutter & rim/handle grasps")
     p.add_argument("--backend", choices=("warp", "cpu"), default="warp")
+    p.add_argument("--device", choices=("auto", "cuda", "mps", "cpu"), default="auto")
     p.add_argument("--envs", type=int, default=512)
     p.add_argument("--eval-envs", type=int, default=64)
     p.add_argument("--workers", type=int, default=12)
@@ -71,11 +81,15 @@ def parse_args():
     p.add_argument("--ent-coef", type=float, default=0.004)
     p.add_argument("--aux-dagger", type=float, default=0.80)
     p.add_argument("--aux-ppo", type=float, default=0.10)
+    p.add_argument("--beta-min", type=float, default=0.15,
+                   help="Minimum teacher mixing beta in DAgger (use >=0.45 in multi-object clutter)")
     p.add_argument("--eval-every-dagger", type=int, default=9)
     p.add_argument("--eval-every-ppo", type=int, default=15)
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--run-dir", type=str, default="runs/depth_grasp_v2")
     p.add_argument("--resume", type=str, default="")
+    p.add_argument("--init-from", type=str, default="",
+                   help="Warm-start policy weights only from an earlier checkpoint (starts fresh at DAgger iter 0)")
     p.add_argument("--no-compile", action="store_true")
     p.add_argument("--no-bf16", action="store_true")
     return p.parse_args()
@@ -103,26 +117,38 @@ def save_ckpt(path: Path, policy: DepthGraspPolicy, critic: DepthAsymmetricCriti
     tmp.replace(path)
 
 
+def _amp_ctx(use_bf16: bool):
+    if use_bf16:
+        return torch.amp.autocast("cuda", dtype=torch.bfloat16, enabled=True)
+    return contextlib.nullcontext()
+
+
 @torch.no_grad()
 def evaluate_heldout(eval_env, policy: DepthGraspPolicy, device: torch.device,
                      use_bf16: bool, n_episodes: int = 64) -> dict:
-    """Evaluate deterministic depth-only student on unseen festive ornaments + brittle pierniki + zip-tie noise."""
+    """Unbiased per-world deterministic evaluation on unseen held-out scenes + zip-tie noise."""
     policy.eval()
-    obs = eval_env.reset_all()
-    h = policy.init_hidden(eval_env.n, device)
     done_eps: list[dict] = []
-    max_steps = GRASP_MAX_STEPS * max(2, math.ceil(n_episodes / max(1, eval_env.n)) + 1)
-    for _ in range(max_steps):
-        depth = obs["depth"].to(device, non_blocking=True)
-        proprio = obs["proprio"].to(device, non_blocking=True)
-        with torch.amp.autocast("cuda", dtype=torch.bfloat16, enabled=use_bf16):
-            act, _, _, _, h = policy.step(depth, proprio, h, deterministic=True)
-        obs, _, done, fin = eval_env.step(act)
-        if done.any():
-            h = h * (~done.to(device)).float().view(1, -1, 1)
-        done_eps.extend(fin)
-        if len(done_eps) >= n_episodes:
-            break
+    max_steps = max(GRASP_MAX_STEPS, GRASP_V3_MAX_STEPS) + 4
+    while len(done_eps) < n_episodes:
+        obs = eval_env.reset_all()
+        h = policy.init_hidden(eval_env.n, device)
+        first_ep: dict[int, dict] = {}
+        for _ in range(max_steps):
+            depth = obs["depth"].to(device, non_blocking=True)
+            proprio = obs["proprio"].to(device, non_blocking=True)
+            with _amp_ctx(use_bf16):
+                act, _, _, _, h = policy.step(depth, proprio, h, deterministic=True)
+            obs, _, done, fin = eval_env.step(act)
+            if done.any():
+                h = h * (~done.to(device)).float().view(1, -1, 1)
+            for e in fin:
+                w = int(e["world"])
+                if w not in first_ep:
+                    first_ep[w] = e
+            if len(first_ep) >= eval_env.n:
+                break
+        done_eps.extend(first_ep.values())
     policy.train()
 
     eps = done_eps[:n_episodes]
@@ -161,20 +187,41 @@ def main():
     run_dir.mkdir(parents=True, exist_ok=True)
     log_path = run_dir / "metrics.jsonl"
 
-    print(f"[setup] backend={args.backend} envs={args.envs} eval_envs={args.eval_envs} "
+    print(f"[setup] env={args.env} backend={args.backend} envs={args.envs} eval_envs={args.eval_envs} "
           f"T={args.rollout_steps} mb_envs={args.mb_envs} run_dir={run_dir}", flush=True)
 
-    if args.backend == "warp":
-        env = WarpGraspLiftEnv(nworld=args.envs, seed=args.seed, mode="train",
-                               ziptie_noise=True, workers=args.workers)
-        eval_env = WarpGraspLiftEnv(nworld=args.eval_envs, seed=args.seed + 77777, mode="eval_festive",
-                                    ziptie_noise=True, workers=max(4, args.workers // 2))
+    if args.env == "v3":
+        if args.backend == "warp":
+            env = WarpGraspLiftEnvV3(nworld=args.envs, seed=args.seed, mode="train",
+                                     ziptie_noise=True, workers=args.workers)
+            eval_env = WarpGraspLiftEnvV3(nworld=args.eval_envs, seed=args.seed + 77777, mode="eval",
+                                          ziptie_noise=True, workers=max(4, args.workers // 2))
+        elif args.workers > 1 and args.envs >= 2:
+            env = SubprocCpuGraspEnvV3(nworld=args.envs, workers=args.workers, seed=args.seed, mode="train",
+                                       ziptie_noise=True, render_depth=True, device=args.device)
+            eval_env = SubprocCpuGraspEnvV3(nworld=args.eval_envs, workers=min(args.workers, max(2, args.eval_envs)),
+                                            seed=args.seed + 77777, mode="eval",
+                                            ziptie_noise=True, render_depth=True, device=args.device)
+        else:
+            env = CpuGraspLiftEnvV3(nworld=args.envs, seed=args.seed, mode="train",
+                                    ziptie_noise=True, render_depth=True)
+            eval_env = CpuGraspLiftEnvV3(nworld=args.eval_envs, seed=args.seed + 77777, mode="eval",
+                                         ziptie_noise=True, render_depth=True)
     else:
-        env = CpuGraspLiftEnv(nworld=args.envs, seed=args.seed, mode="train", ziptie_noise=True, render_depth=True)
-        eval_env = CpuGraspLiftEnv(nworld=args.eval_envs, seed=args.seed + 77777, mode="eval_festive",
-                                   ziptie_noise=True, render_depth=True)
+        if args.backend == "warp":
+            env = WarpGraspLiftEnv(nworld=args.envs, seed=args.seed, mode="train",
+                                   ziptie_noise=True, workers=args.workers)
+            eval_env = WarpGraspLiftEnv(nworld=args.eval_envs, seed=args.seed + 77777, mode="eval_festive",
+                                        ziptie_noise=True, workers=max(4, args.workers // 2))
+        else:
+            env = CpuGraspLiftEnv(nworld=args.envs, seed=args.seed, mode="train", ziptie_noise=True, render_depth=True)
+            eval_env = CpuGraspLiftEnv(nworld=args.eval_envs, seed=args.seed + 77777, mode="eval_festive",
+                                       ziptie_noise=True, render_depth=True)
 
-    device = env.tdev
+    if args.device == "auto":
+        device = env.tdev
+    else:
+        device = torch.device(args.device)
     use_bf16 = (device.type == "cuda") and (not args.no_bf16)
     N = env.n
     T = args.rollout_steps
@@ -206,6 +253,10 @@ def main():
         best_score = float(ck.get("best_score", -1e9))
         print(f"[resume] loaded {args.resume} at stage={start_stage} iter={start_iter} "
               f"steps={total_env_steps} best_score={best_score:.3f}", flush=True)
+    elif args.init_from and Path(args.init_from).exists():
+        ck = torch.load(args.init_from, map_location=device, weights_only=False)
+        policy.load_state_dict(_clean_state_dict(ck["policy"]))
+        print(f"[init-from] warm-started policy weights from {args.init_from} (fresh DAgger -> PPO)", flush=True)
 
     if device.type == "cuda" and (not args.no_compile):
         try:
@@ -247,7 +298,7 @@ def main():
             buf_prop[:, t] = prop
             buf_priv[:, t] = priv
 
-            with torch.no_grad(), torch.amp.autocast("cuda", dtype=torch.bfloat16, enabled=use_bf16):
+            with torch.no_grad(), _amp_ctx(use_bf16):
                 act_s, logp_s, _, h_last, h_next = policy.step(depth, prop, h, deterministic=False)
                 val_s = critic(priv, prop, h_last).float()
 
@@ -255,6 +306,8 @@ def main():
 
             if need_teacher:
                 t_act, aux_t = env.teacher_actions_and_aux()
+                t_act = t_act.to(device, non_blocking=True)
+                aux_t = aux_t.to(device, non_blocking=True)
                 buf_tact[:, t] = t_act
                 buf_aux[:, t] = aux_t
                 if beta > 0.0:
@@ -264,7 +317,7 @@ def main():
                     act_exec = act_s
             else:
                 _, aux_t = env.teacher_actions_and_aux()
-                buf_aux[:, t] = aux_t
+                buf_aux[:, t] = aux_t.to(device, non_blocking=True)
                 act_exec = act_s
 
             buf_act[:, t] = act_exec
@@ -280,7 +333,7 @@ def main():
                 recent_eps.extend(fin)
 
         # Bootstrap value at T
-        with torch.no_grad(), torch.amp.autocast("cuda", dtype=torch.bfloat16, enabled=use_bf16):
+        with torch.no_grad(), _amp_ctx(use_bf16):
             _, _, _, h_boot, _ = policy.step(
                 obs["depth"].to(device, non_blocking=True),
                 obs["proprio"].to(device, non_blocking=True),
@@ -318,7 +371,7 @@ def main():
     def maybe_log_eval(stage: str, it: int, extra: dict):
         nonlocal best_score
         ev = evaluate_heldout(eval_env, policy, device, use_bf16, n_episodes=max(args.eval_envs, 4))
-        score = ev["intact_lift"] - 0.5 * ev["fragile_break"]
+        score = ev["intact_lift"] - 0.5 * ev["fragile_break"] + 1e-4 * ev["avg_return"]
         is_best = score > best_score
         if is_best:
             best_score = score
@@ -347,7 +400,7 @@ def main():
                 beta = 1.0
             else:
                 frac = (it - warmup) / max(1, args.dagger_iters - warmup - 1)
-                beta = max(0.15, 1.0 - 0.85 * min(1.0, frac / 0.88))
+                beta = max(args.beta_min, 1.0 - (1.0 - args.beta_min) * min(1.0, frac / 0.88))
             lr_d = args.lr_dagger * (0.35 + 0.65 * 0.5 * (1.0 + math.cos(math.pi * it / max(1, args.dagger_iters - 1))))
             for pg in opt_a.param_groups:
                 pg["lr"] = lr_d
@@ -359,7 +412,7 @@ def main():
                 perm = torch.randperm(N, device=device)
                 for s in range(0, N, mb_envs):
                     idx = perm[s:s + mb_envs]
-                    with torch.amp.autocast("cuda", dtype=torch.bfloat16, enabled=use_bf16):
+                    with _amp_ctx(use_bf16):
                         mu, h_seq, aux_p = policy.forward_seq(
                             buf_depth[idx], buf_prop[idx], buf_done[idx], h0[:, idx],
                         )
@@ -375,7 +428,7 @@ def main():
 
                     # Pre-train critic in second half of DAgger so Stage 2 starts warm!
                     if it >= args.dagger_iters // 3:
-                        with torch.amp.autocast("cuda", dtype=torch.bfloat16, enabled=use_bf16):
+                        with _amp_ctx(use_bf16):
                             v_p = critic(buf_priv[idx], buf_prop[idx], h_seq.detach())
                             loss_v = F.mse_loss(v_p.float(), ret[idx])
                         opt_c.zero_grad(set_to_none=True)
@@ -399,6 +452,15 @@ def main():
             if (it + 1) % args.eval_every_dagger == 0 or (it + 1) == args.dagger_iters:
                 maybe_log_eval("dagger", it + 1, {"beta": beta, "bc": bc_acc / n_upd, "sps": sps, **ts})
 
+        # Reload best DAgger checkpoint weights before handing off to Stage 2 PPO!
+        best_p = run_dir / "best.pt"
+        if best_p.exists():
+            ck_b = torch.load(best_p, map_location=device, weights_only=False)
+            policy.load_state_dict(_clean_state_dict(ck_b["policy"]))
+            print(f"[handoff] reloaded peak DAgger policy from {best_p} (best_score={best_score:.3f}) for Stage 2 PPO", flush=True)
+        start_stage = "ppo"
+        start_iter = 0
+    elif start_stage == "dagger" and args.dagger_iters == 0:
         start_stage = "ppo"
         start_iter = 0
 
@@ -406,6 +468,8 @@ def main():
     # STAGE 2: PURE ASYMMETRIC-CRITIC PPO (Physical Intact Lift & Fragile Safety!)
     # =========================================================================
     if start_stage == "ppo" and args.ppo_iters > 0:
+        if start_iter == 0 and best_score < -1e8:
+            maybe_log_eval("ppo", 0, {"kl": 0.0, "v": 0.0, "sps": 0.0})
         # Reset log_std to healthy exploration right at start of PPO (if starting fresh)
         if start_iter == 0:
             with torch.no_grad():
@@ -434,7 +498,7 @@ def main():
                 perm = torch.randperm(N, device=device)
                 for s in range(0, N, mb_envs):
                     idx = perm[s:s + mb_envs]
-                    with torch.amp.autocast("cuda", dtype=torch.bfloat16, enabled=use_bf16):
+                    with _amp_ctx(use_bf16):
                         mu, h_seq, aux_p = policy.forward_seq(
                             buf_depth[idx], buf_prop[idx], buf_done[idx], h0[:, idx],
                         )
