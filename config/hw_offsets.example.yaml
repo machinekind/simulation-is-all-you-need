@@ -1,0 +1,10 @@
+contact_tcp_z_raw_m: -0.0112
+how: scripts/hw_eval.py touchoff
+measured: 2026-11-27 11:18
+note: contact = onset of tracking lag (first rising lag, -1.12 cm); the 4 mm stop
+  at -1.76 cm was servo compliance
+sim_contact_tcp_z_m: 0.0094
+table_dz_m: 0.0206
+xy_m:
+- 0.155
+- 0.092

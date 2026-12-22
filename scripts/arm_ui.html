@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SO-101 Control</title>
+<style>
+  :root { --bg:#f6f6f4; --card:#fff; --ink:#1d1d1b; --muted:#6b6b66; --line:#e2e2dc; --accent:#2f6fde; --on:#1f9d55; --warn:#d9480f; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#151514; --card:#1f1f1d; --ink:#ececea; --muted:#9a9a94; --line:#33332f; --accent:#6c9cff; --on:#3ecf7a; --warn:#ff8a50; } }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.4 -apple-system, system-ui, sans-serif; }
+  main { max-width:1000px; margin:0 auto; padding:20px 16px 40px; }
+  h1 { font-size:20px; margin:0 0 4px; }
+  .sub { color:var(--muted); margin:0 0 18px; font-size:13px; }
+  .bar { display:flex; flex-wrap:wrap; gap:10px; align-items:center; background:var(--card); border:1px solid var(--line); border-radius:12px; padding:12px 14px; margin-bottom:14px; }
+  button { font:inherit; border:1px solid var(--line); background:var(--card); color:var(--ink); border-radius:8px; padding:8px 14px; cursor:pointer; }
+  button.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
+  button.on { background:var(--on); border-color:var(--on); color:#fff; }
+  .spacer { flex:1; }
+  .pill { font-size:12px; padding:3px 9px; border-radius:99px; border:1px solid var(--line); color:var(--muted); }
+  .pill.on { color:var(--on); border-color:var(--on); }
+  .joint { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:12px 14px; margin-bottom:10px; }
+  .row { display:flex; justify-content:space-between; align-items:baseline; gap:8px; }
+  .name { font-weight:600; }
+  .vals { font-variant-numeric:tabular-nums; color:var(--muted); font-size:13px; }
+  .vals b { color:var(--ink); font-weight:600; }
+  .track { position:relative; margin-top:8px; }
+  input[type=range] { width:100%; margin:0; accent-color:var(--accent); }
+  input[type=range]:disabled { opacity:.45; }
+  .marker { position:absolute; top:-3px; width:3px; height:22px; background:var(--warn); border-radius:2px; pointer-events:none; transform:translateX(-1px); }
+  .speed { display:flex; align-items:center; gap:8px; color:var(--muted); font-size:13px; }
+  .speed input { width:140px; }
+  .err { color:var(--warn); font-size:13px; min-height:18px; }
+  .hint { color:var(--muted); font-size:12px; margin-top:16px; }
+  .xyzrow, .nudge { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-top:10px; }
+  .xyzrow label { display:flex; align-items:center; gap:4px; color:var(--muted); }
+  .xyzrow input { width:76px; font:inherit; padding:6px 8px; border:1px solid var(--line); border-radius:8px; background:var(--bg); color:var(--ink); }
+  .nudge > span { color:var(--muted); font-size:13px; }
+  .nudge button { padding:6px 10px; min-width:42px; }
+  select { font:inherit; background:var(--bg); color:var(--ink); border:1px solid var(--line); border-radius:6px; }
+  #ikmsg { margin-top:8px; }
+  .cams { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:10px; }
+  .cams img { width:100%; aspect-ratio:16/9; object-fit:cover; border-radius:8px; background:#000; display:block; }
+  @media (max-width:640px) { .cams { grid-template-columns:1fr; } }
+  .recbar { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-top:10px; }
+  .recbar input { flex:1; min-width:200px; font:inherit; padding:7px 9px; border:1px solid var(--line); border-radius:8px; background:var(--bg); color:var(--ink); }
+  button.rec { background:#d62f2f; border-color:#d62f2f; color:#fff; }
+  .dot { display:inline-block; width:9px; height:9px; border-radius:50%; background:#d62f2f; margin-right:5px; animation:blink 1s infinite; }
+  @keyframes blink { 50% { opacity:.2; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>SO-101 Control</h1>
+  <p class="sub">Drag a slider to move that joint. The orange tick shows where the joint actually is.</p>
+
+  <div class="bar">
+    <button id="torque" class="primary">Enable torque</button>
+    <button id="hold" title="Set every target to the current pose">Hold here</button>
+    <span id="tstate" class="pill">torque off · arm is limp</span>
+    <span class="spacer"></span>
+    <label class="speed">Speed <input id="speed" type="range" min="100" max="1500" step="50" value="400"> <span id="speedv">400</span></label>
+  </div>
+  <div id="err" class="err"></div>
+
+  <div class="joint" id="campanel" hidden>
+    <div class="row"><span class="name">Kinect</span><span class="vals">RGB · depth (0–2 m, black = no reading)</span></div>
+    <div class="cams"><img id="camimg" alt="Kinect RGB"><img id="depthimg" alt="Kinect depth"></div>
+    <div class="recbar">
+      <input id="task" placeholder="Task for this episode, e.g. “pick up the red block and put it in the bowl”">
+      <button id="recbtn" class="rec">● Record</button>
+      <button id="discard" hidden>Discard</button>
+    </div>
+    <div id="recmsg" class="vals" style="margin-top:6px"></div>
+  </div>
+
+  <div class="joint xyz">
+    <div class="row"><span class="name">Gripper tip (cm)</span>
+      <span class="vals">now x <b id="cx">–</b> · y <b id="cy">–</b> · z <b id="cz">–</b></span></div>
+    <div class="xyzrow">
+      <label>x <input id="tx" type="number" step="0.5"></label>
+      <label>y <input id="ty" type="number" step="0.5"></label>
+      <label>z <input id="tz" type="number" step="0.5"></label>
+      <button id="go" class="primary">Go</button>
+      <button id="here" title="Copy the current tip position into the fields">Use current</button>
+    </div>
+    <div class="nudge">
+      <span>Nudge</span>
+      <button data-d="x,1">x+</button><button data-d="x,-1">x−</button>
+      <button data-d="y,1">y+</button><button data-d="y,-1">y−</button>
+      <button data-d="z,1">z+</button><button data-d="z,-1">z−</button>
+      <label class="speed">step <select id="step"><option>0.5</option><option selected>1</option><option>2</option><option>5</option></select> cm</label>
+    </div>
+    <div id="ikmsg" class="vals"></div>
+    <div class="hint" style="margin-top:6px">x forward · y left · z up, from the base. Keys: W/S = x, A/D = y, R/F = z, Space = start/stop recording.</div>
+  </div>
+
+  <div id="joints"></div>
+  <p class="hint">Torque off = you can move the arm by hand and watch the numbers. Ctrl-C in the terminal releases torque and quits.</p>
+</main>
+<script>
+const $ = s => document.querySelector(s);
+const LABEL = {shoulder_pan:"Shoulder pan", shoulder_lift:"Shoulder lift", elbow_flex:"Elbow", wrist_flex:"Wrist flex", wrist_roll:"Wrist roll", gripper:"Gripper"};
+let built = false, torqueOn = false, dragging = null, pending = {}, timer = null;
+
+const post = (url, body) => fetch(url, {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body)})
+  .then(r => r.json()).then(r => { if (!r.ok) $("#err").textContent = r.error; return r; });
+
+function build(s) {
+  const box = $("#joints");
+  for (const j of s.joints) {
+    const [lo, hi] = s.limits[j], unit = j === "gripper" ? "%" : "°";
+    box.insertAdjacentHTML("beforeend", `
+      <div class="joint">
+        <div class="row"><span class="name">${LABEL[j] || j}</span>
+          <span class="vals">target <b id="g-${j}">–</b>${unit} · actual <b id="p-${j}">–</b>${unit}</span></div>
+        <div class="track"><input id="s-${j}" type="range" min="${lo}" max="${hi}" step="0.5" disabled>
+          <div class="marker" id="m-${j}"></div></div>
+      </div>`);
+    const el = $(`#s-${j}`);
+    el.addEventListener("pointerdown", () => dragging = j);
+    el.addEventListener("pointerup", () => dragging = null);
+    el.addEventListener("input", () => {
+      $(`#g-${j}`).textContent = (+el.value).toFixed(1);
+      pending[j] = +el.value;
+      if (!timer) timer = setTimeout(flush, 50);  // ~20 commands/s max
+    });
+  }
+  built = true;
+}
+
+let camOn = false, recording = false;
+function renderRec(s) {
+  if (s.cam && !camOn) {
+    camOn = true; $("#campanel").hidden = false;
+    $("#camimg").src = "/cam.mjpg"; $("#depthimg").src = "/depth.mjpg";
+  }
+  const r = s.rec; if (!r) return;
+  recording = r.recording;
+  $("#recbtn").innerHTML = recording ? "■ Stop &amp; save" : "● Record";
+  $("#recbtn").disabled = r.saving;
+  $("#discard").hidden = !recording;
+  $("#task").disabled = recording;
+  $("#recmsg").innerHTML = (recording ? `<span class="dot"></span>${r.frames} frames · ${r.fps} fps · ` : "")
+    + `${r.episodes} episodes in dataset · ${r.msg || ""}`;
+}
+$("#recbtn").onclick = () => post("/record", recording ? {action:"stop"} : {action:"start", task:$("#task").value})
+  .then(r => { if (r.msg) $("#recmsg").textContent = r.msg; });
+$("#discard").onclick = () => post("/record", {action:"discard"});
+
+function flush() { timer = null; const g = pending; pending = {}; if (Object.keys(g).length) post("/move", g); }
+
+function render(s) {
+  if (!built) build(s);
+  renderRec(s);
+  torqueOn = s.torque;
+  $("#torque").textContent = torqueOn ? "Release torque" : "Enable torque";
+  $("#torque").className = torqueOn ? "on" : "primary";
+  $("#tstate").textContent = torqueOn ? "torque on · arm holds position" : "torque off · arm is limp";
+  $("#tstate").className = "pill" + (torqueOn ? " on" : "");
+  $("#err").textContent = s.error || "";
+  if (s.xyz) {
+    lastXYZ = s.xyz;
+    ["x","y","z"].forEach((a, i) => $("#c" + a).textContent = s.xyz[i].toFixed(1));
+    if (!xyzInit) { fillHere(); xyzInit = true; }
+  }
+  $("#go").disabled = !torqueOn;
+  document.querySelectorAll(".nudge button").forEach(b => b.disabled = !torqueOn);
+  for (const j of s.joints) {
+    const el = $(`#s-${j}`), p = s.pos[j];
+    if (p === undefined) continue;
+    const [lo, hi] = s.limits[j];
+    el.disabled = !torqueOn;
+    $(`#p-${j}`).textContent = p.toFixed(1);
+    const frac = Math.min(1, Math.max(0, (p - lo) / (hi - lo)));
+    $(`#m-${j}`).style.left = `calc(${frac * 100}% )`;
+    // Torque off: sliders follow the arm. Torque on: they show the target, unless being dragged.
+    if (dragging !== j) {
+      const v = torqueOn && s.goal[j] !== undefined ? s.goal[j] : p;
+      el.value = v; $(`#g-${j}`).textContent = torqueOn ? (+v).toFixed(1) : "–";
+    }
+  }
+}
+
+async function tick() {
+  try { render(await (await fetch("/state")).json()); }
+  catch (e) { $("#err").textContent = "Server not reachable — is arm_ui.py running?"; }
+  setTimeout(tick, 100);
+}
+
+let lastXYZ = null, xyzInit = false;
+function fillHere() { if (lastXYZ) ["x","y","z"].forEach((a, i) => $("#t" + a).value = lastXYZ[i].toFixed(1)); }
+function goXYZ() {
+  const t = {x: +$("#tx").value, y: +$("#ty").value, z: +$("#tz").value};
+  post("/xyz", t).then(r => { $("#ikmsg").textContent = r.msg || r.error || ""; });
+}
+function nudge(axis, sign) {
+  if (!torqueOn) return;
+  const el = $("#t" + axis);
+  el.value = (+el.value + sign * +$("#step").value).toFixed(1);
+  goXYZ();
+}
+$("#go").onclick = goXYZ;
+$("#here").onclick = fillHere;
+document.querySelectorAll(".nudge button").forEach(b => b.onclick = () => { const [a, s] = b.dataset.d.split(","); nudge(a, +s); });
+document.addEventListener("keydown", e => {
+  if (e.target.tagName === "INPUT" || e.target.tagName === "SELECT") return;
+  if (e.key === " " && s_rec_ok()) { e.preventDefault(); $("#recbtn").click(); return; }
+  const k = {w:["x",1], s:["x",-1], a:["y",1], d:["y",-1], r:["z",1], f:["z",-1]}[e.key.toLowerCase()];
+  if (k) { e.preventDefault(); nudge(...k); }
+});
+$("#torque").onclick =() => post("/torque", {on: !torqueOn});
+$("#hold").onclick = () => post("/torque", {on: true});
+$("#speed").oninput = e => $("#speedv").textContent = e.target.value;
+$("#speed").onchange = e => post("/speed", {value: +e.target.value});
+function s_rec_ok() { return camOn && !$("#recbtn").disabled; }
+tick();
+</script>
+</body>
+</html>

@@ -1,0 +1,3 @@
+# Optional rig-specific TCP keep-out bounds (applied when --wall-guard is passed to scripts/hw_eval.py).
+bounds:
+  y: [-0.08, 0.14]

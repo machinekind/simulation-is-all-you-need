@@ -1,0 +1,21 @@
+# Runtime workspace and controller bounds for the Jenga stacking policy.
+block:
+  size_xyz: [0.075, 0.023, 0.013]
+
+workspace:
+  table_z: 0.0
+  stack_region:
+    center: [0.185, 0.0]
+  bounds:
+    x: [0.11, 0.27]
+    y: [-0.17, 0.17]
+    z: [0.003, 0.10]
+
+control:
+  rate_hz: 10
+  max_dpos_m: 0.010
+  max_dyaw_deg: 8.0
+  max_target_lead_m: 0.015
+
+episode:
+  max_steps_per_block: 120

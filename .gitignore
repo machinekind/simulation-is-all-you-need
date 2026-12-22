@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+*.pyc
+.DS_Store
+third_party/
+data/
+reports/
+*.egg-info/
+.env
+config/rig_selfcal_ref.npz
+config/*.bak*
